@@ -1,4 +1,4 @@
-"""Nhắc uống nước khi có người ngồi lâu trong phòng học (14:00–21:30), qua loa camera.
+"""Nhắc uống nước khi có người ngồi lâu trong phòng học (14:00–21:30), qua loa Pi; đếm người bằng webcam C920.
 
 Camera không biết ai là con, ai là bố, nên cứ trong phòng có người liền 30 phút là nhắc tên con
 (bố ngồi cùng bàn cũng nghe). Phòng trống từ 5 phút trở lên thì tính là đã đứng dậy, đếm lại từ đầu.
@@ -57,7 +57,7 @@ def ghi(dong):
 
 
 def main():
-    import dem_nguoi, loa_camera
+    import dem_nguoi
 
     thu = "--thu" in sys.argv
     tep = os.path.join(AM_THANH, ten_file(NHAC_UONG))
@@ -76,8 +76,8 @@ def main():
     while datetime.datetime.now() < het:
         try:
             n = dem_nguoi.dem(dem_nguoi.chup())
-        except Exception as loi:  # camera mất mạng: bỏ qua lần này, không tính là phòng trống
-            print("Không chụp được camera:", loi, flush=True)
+        except Exception as loi:  # webcam đang bận (trang camera trên TV) hoặc bị rút: bỏ qua lần này
+            print("Không chụp được webcam:", loi, flush=True)
             n = None
         bay_gio = datetime.datetime.now()
         if thu:
@@ -86,11 +86,7 @@ def main():
             if thu:
                 ghi("(thử) đến lúc nhắc uống nước, không phát tiếng")
                 continue
-            try:
-                loa_camera.phat(tep)
-            except Exception as loi:  # loa camera không được thì đọc bằng loa Pi
-                print("Loa camera lỗi:", loi, flush=True)
-                subprocess.run(["aplay", "-q", tep], timeout=30)
+            subprocess.run(["aplay", "-q", tep], timeout=30)
             ghi(f"Nhắc uống nước (đã có người {NGOI_LAU.seconds // 60} phút)")
         time.sleep(30 if thu else 60)
 

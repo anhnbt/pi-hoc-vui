@@ -1,12 +1,11 @@
 """Máy chủ cho trò Đố vui: phục vụ trang web, và chuyển phím từ điều khiển TV (HDMI-CEC)
 hoặc tay cầm điện thoại (/tay-cam) sang trang."""
 import array, collections, datetime, glob, http.server, json, math, os, queue, re, socket, subprocess, tempfile, threading, time
-from urllib.parse import urlparse, parse_qs, quote
+from urllib.parse import urlparse, parse_qs
 
 import serial  # pyserial, có sẵn trên Raspberry Pi OS
 
 import lich
-import loa_camera
 import video
 from tao_be import CANH_BAO_KHOC
 from tao_cau_hoi import AM_THANH, KET_QUA, ten_file
@@ -22,13 +21,14 @@ PHIM_CEC = {  # mã nút điều khiển theo chuẩn CEC
 
 PHIM_HOP_LE = set(PHIM_CEC.values()) | {"camera", "man_cho", "dong_ho"}
 
-# Camera Imou trong nhà: dùng luồng phụ 640x480 H.264 cho nhẹ. Mật khẩu nằm trong ~/hoc/camera.env
-# (dòng CAM_MAT_KHAU=...), không có file đó thì tắt tính năng camera.
-CAM_IP = "192.168.1.15"
-CAM_ENV = os.path.expanduser("~/hoc/camera.env")
+# Webcam Logitech C920 cắm USB vào Pi: trang camera trên TV lấy hình từ đây.
+# Mỗi lúc chỉ một chương trình mở được webcam: đang xem camera thì lần đếm người (nhắc uống nước) bị bỏ qua.
+WEBCAM = "/dev/video0"
 
-# Báo khi em bé khóc: đo độ to micro camera mỗi nửa giây (chỉ đo, không ghi âm lại).
-# Phòng yên lặng khoảng -74 dBFS, người lớn nói chuyện gần camera khoảng -30.
+# Báo khi em bé khóc: đo độ to micro webcam mỗi nửa giây (chỉ đo, không ghi âm lại).
+# Mặc định TẮT: webcam đặt chỗ người lớn nói chuyện, tiếng nói đo được -13 đến -33 dBFS nên độ to
+# không phân biệt được tiếng khóc. Đặt webcam gần chỗ bé ngủ rồi bật bằng BAO_KHOC=1 trong service.
+BAO_KHOC = os.environ.get("BAO_KHOC") == "1"
 NGUONG_KHOC = float(os.environ.get("NGUONG_KHOC", -25))  # dBFS, to hơn mức này là "ồn"
 SO_LAN_ON = 6                # 6 trong 10 lần đo gần nhất (khoảng 3 giây) đều ồn thì báo
 NGHI_GIUA_HAI_LAN = 120      # giây, để không báo dồn dập khi bé khóc lâu
@@ -41,7 +41,7 @@ GIA_SU = os.path.expanduser("~/hoc/gia_su.json")
 # Lời nhắn từ trang /loi-nhan: câu có sẵn thì phát giọng VieNeu đã đọc trước (tao_loi_nhan.py),
 # câu gõ tay thì đọc ngay bằng Piper chạy thường trực (doc_nhanh.py, trong ~/hoc/venv)
 PIPER_PY = os.path.expanduser("~/hoc/venv/bin/python")
-LOA_HOP_LE = {"camera", "pi", "ca_hai"}
+LOA_HOP_LE = {"camera", "pi", "ca_hai"}  # đã rút camera: cả ba đều phát ra loa Pi (trang cũ vẫn gửi "camera")
 DAI_TOI_DA = 200  # ký tự
 
 nguoi_nghe = []  # mỗi trang đang mở có một hàng đợi phím
@@ -97,15 +97,6 @@ def nhac_theo_lich():
         time.sleep(15)
 
 
-def dia_chi_camera():
-    try:
-        with open(CAM_ENV, encoding="utf-8") as f:
-            mat_khau = dict(d.strip().split("=", 1) for d in f if "=" in d)["CAM_MAT_KHAU"]
-    except (OSError, KeyError):
-        return None
-    return f"rtsp://admin:{quote(mat_khau, safe='')}@{CAM_IP}:554/cam/realmonitor?channel=1&subtype=1"
-
-
 def mo_piper():
     """Gọi khi đang giữ khoa_noi. Nạp giọng mất khoảng 10 giây nên máy chủ mở sẵn ngay lúc khởi động."""
     global doc_nhanh
@@ -131,13 +122,7 @@ def noi_loi_nhan(chu, loa):
             tam = tep = tempfile.mktemp(suffix=".wav")
             doc_bang_piper(chu, tep)
         try:
-            pi = None
-            if loa in ("pi", "ca_hai"):
-                pi = subprocess.Popen(["aplay", "-q", tep])
-            if loa in ("camera", "ca_hai"):
-                loa_camera.phat(tep)
-            if pi:
-                pi.wait()
+            subprocess.run(["aplay", "-q", tep])
         finally:
             if tam:
                 os.remove(tam)
@@ -155,13 +140,9 @@ def bao_khoc(db):
 def nghe_khoc():
     lan_truoc = 0
     while True:
-        rtsp = dia_chi_camera()
-        if not rtsp:
-            time.sleep(60)
-            continue
-        p = subprocess.Popen(
-            ["ffmpeg", "-v", "error", "-rtsp_transport", "tcp", "-i", rtsp,
-             "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+        p = subprocess.Popen(  # "default" của PipeWire là micro webcam
+            ["ffmpeg", "-v", "error", "-f", "pulse", "-i", "default",
+             "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         gan_day = collections.deque(maxlen=10)
         to_nhat = -100
@@ -176,7 +157,7 @@ def nghe_khoc():
                 gan_day.clear()
         p.kill()
         p.wait()
-        time.sleep(10)  # camera mất mạng hoặc khởi động lại: đợi rồi nghe lại
+        time.sleep(10)  # webcam bị rút ra: đợi rồi nghe lại
 
 
 def nghe_hop_nut():
@@ -375,14 +356,13 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(du_lieu)
 
     def phat_camera(self):
-        """Chromium không phát được RTSP, nên ffmpeg đổi sang MJPEG để thẻ <img> hiện thẳng.
+        """Webcam tự nén MJPEG, ffmpeg chỉ chép nguyên khung hình (không nén lại) để thẻ <img> hiện thẳng.
         Mỗi trang xem có một ffmpeg riêng, tắt ngay khi trang đóng."""
-        rtsp = dia_chi_camera()
-        if not rtsp:
-            return self.tra_loi_chu(404, "Chưa có ~/hoc/camera.env")
+        if not os.path.exists(WEBCAM):
+            return self.tra_loi_chu(404, "Chưa cắm webcam")
         p = subprocess.Popen(
-            ["ffmpeg", "-v", "error", "-rtsp_transport", "tcp", "-i", rtsp,
-             "-an", "-r", "12", "-q:v", "5", "-f", "mpjpeg", "-"],
+            ["ffmpeg", "-v", "error", "-f", "v4l2", "-input_format", "mjpeg", "-video_size", "1280x720",
+             "-framerate", "15", "-i", WEBCAM, "-c:v", "copy", "-f", "mpjpeg", "-"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.send_response(200)
         self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=ffmpeg")
@@ -403,7 +383,8 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     threading.Thread(target=nghe_cec, daemon=True).start()
-    threading.Thread(target=nghe_khoc, daemon=True).start()
+    if BAO_KHOC:
+        threading.Thread(target=nghe_khoc, daemon=True).start()
     threading.Thread(target=nghe_hop_nut, daemon=True).start()
     threading.Thread(target=nhac_theo_lich, daemon=True).start()
 

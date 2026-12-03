@@ -1,4 +1,4 @@
-"""Đếm số người trong khung hình camera bằng YOLO11n (ONNX), chạy ngay trên Pi.
+"""Đếm số người trong khung hình webcam bằng YOLO11n (ONNX), chạy ngay trên Pi.
 
 Chỉ đếm "có bao nhiêu người", không nhận ra ai là ai; ảnh chụp chỉ nằm trong bộ nhớ, không lưu lại.
 Cần mô hình ~/hoc/mo_hinh/yolo11n.onnx và chạy bằng vieneu-venv (đã có onnxruntime + numpy).
@@ -10,21 +10,18 @@ import os, subprocess
 import numpy as np
 import onnxruntime
 
-from loa_camera import CAM_IP, doc_mat_khau
-from urllib.parse import quote
-
 MO_HINH = os.path.expanduser("~/hoc/mo_hinh/yolo11n.onnx")
-RONG, CAO = 640, 480  # luồng phụ của camera; cả hai chia hết cho 32 nên đưa thẳng vào YOLO, không cần co ảnh
+WEBCAM = "/dev/video0"  # Logitech C920 cắm USB vào Pi
+RONG, CAO = 640, 480  # cả hai chia hết cho 32 nên đưa thẳng vào YOLO, không cần co ảnh
 CHAC_CHAN = 0.4       # độ tin cậy tối thiểu để tính là một người
 
 _phien = None
 
 
 def chup():
-    rtsp = f"rtsp://admin:{quote(doc_mat_khau(), safe='')}@{CAM_IP}:554/cam/realmonitor?channel=1&subtype=1"
     anh = subprocess.run(
-        ["ffmpeg", "-v", "error", "-rtsp_transport", "tcp", "-i", rtsp, "-frames:v", "1",
-         "-s", f"{RONG}x{CAO}", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
+        ["ffmpeg", "-v", "error", "-f", "v4l2", "-input_format", "mjpeg", "-video_size", f"{RONG}x{CAO}",
+         "-i", WEBCAM, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
         capture_output=True, timeout=20, check=True).stdout
     return np.frombuffer(anh, np.uint8).reshape(CAO, RONG, 3)
 
