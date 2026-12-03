@@ -8,8 +8,8 @@ T2 = (2026, 11, 2)   # thứ Hai
 T7 = (2026, 11, 7)   # thứ Bảy
 
 
-def tt(gio, phut, giay=0, ngay=T2, nghi_hoc=False, co_gia_su=None):
-    return lich.trang_thai(datetime(*ngay, gio, phut, giay), nghi_hoc, co_gia_su)
+def tt(gio, phut, giay=0, ngay=T2, nghi_hoc=False, co_gia_su=None, khoa=None):
+    return lich.trang_thai(datetime(*ngay, gio, phut, giay), nghi_hoc, co_gia_su, khoa)
 
 
 class TestLich(unittest.TestCase):
@@ -97,6 +97,33 @@ class TestLich(unittest.TestCase):
             self.assertIsNone(lich.doc_gia_su(ghi("h", "{hong"), hom_nay))
             self.assertIsNone(lich.doc_gia_su(os.path.join(d, "khong_co"), hom_nay))
             self.assertIsNone(lich.doc_gia_su(ghi("i", "[]"), hom_nay))
+
+    def test_di_ngu_khoa_ca_khi_dang_choi(self):
+        t = tt(15, 0, khoa="di_ngu")
+        self.assertEqual(t["che_do"], "di_ngu")
+        self.assertEqual((t["emoji"], t["chu"]), ("🌙", "Đi ngủ thôi"))
+        self.assertIs(t["khoa_do_vui"], True)
+
+    def test_het_gio_thay_do_vui(self):
+        t = tt(15, 0, khoa="het_gio")
+        self.assertEqual(t["che_do"], "het_gio")
+        self.assertEqual((t["emoji"], t["chu"]), ("🌟", "Hôm nay chơi đủ rồi"))
+        self.assertIs(t["khoa_do_vui"], True)
+
+    def test_het_gio_giu_viec_toi(self):
+        t = tt(18, 5, khoa="het_gio")
+        self.assertEqual(t["che_do"], "viec")
+        self.assertEqual(t["chu"], "Đi tắm thôi!")
+        self.assertIs(t["khoa_do_vui"], True)
+
+    def test_22g_uu_tien_hon_di_ngu(self):
+        self.assertEqual(tt(22, 0, khoa="di_ngu")["che_do"], "ngu_ngon")
+        self.assertEqual(tt(22, 5, khoa="di_ngu")["che_do"], "den")
+        self.assertEqual(tt(5, 0, khoa="di_ngu")["che_do"], "den")
+
+    def test_khong_khoa_nhu_cu(self):
+        for g, p in [(6, 52), (7, 20), (15, 0), (18, 5), (19, 0), (21, 0), (22, 0), (3, 0)]:
+            self.assertEqual(tt(g, p, khoa=None), lich.trang_thai(datetime(*T2, g, p), False, None))
 
 
 if __name__ == "__main__":

@@ -80,7 +80,7 @@ function ve(t) {
   const giu = Date.now() < giu_den;
   if (t.che_do === "do_vui" && !giu) { location = "/"; return; }  // bố mẹ bấm "Xem đồng hồ" thì ở lại
   // Giờ ngủ là màn đen trống; nhưng bố mẹ bấm "Xem đồng hồ" (?giu) thì hiện đồng hồ trên nền tối
-  const den = t.che_do === "den" && !giu, ngu = t.che_do === "ngu_ngon" || (t.che_do === "den" && giu);
+  const den = t.che_do === "den" && !giu, ngu = t.che_do === "ngu_ngon" || t.che_do === "di_ngu" || (t.che_do === "den" && giu);
   const ranh = t.che_do === "ranh";
   const nen = den ? "#000000" : ngu ? "#2C2C2A" : t.mau;
   const root = document.documentElement.style;
