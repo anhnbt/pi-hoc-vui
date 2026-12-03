@@ -313,16 +313,25 @@ def tao_xu_ly(camera, trang_thai):
             self.end_headers()
             self.wfile.write(noi_dung)
 
+        def khung_con_moi(self):
+            """Khung mới nhất; chưa có, hoặc cũ hơn KHUNG_CU (camera chết) thì trả 503 và None."""
+            jpeg, tuoi = camera.lay()
+            if jpeg is None:
+                return self.tra(503, "text/plain; charset=utf-8", "Chưa có khung hình".encode())
+            if tuoi > KHUNG_CU:
+                return self.tra(503, "text/plain; charset=utf-8", "Camera không gửi hình mới".encode())
+            return jpeg
+
         def do_GET(self):
             duong = self.path.split("?")[0]
             if duong == "/hien-tai":
                 return self.tra(200, "application/json",
                                 json.dumps(trang_thai.lay()).encode())
             if duong == "/anh.jpg":
-                jpeg, _ = camera.lay()
-                if jpeg is None:
-                    return self.tra(503, "text/plain; charset=utf-8", "Chưa có khung hình".encode())
-                return self.tra(200, "image/jpeg", jpeg)
+                jpeg = self.khung_con_moi()
+                if jpeg:
+                    self.tra(200, "image/jpeg", jpeg)
+                return
             if duong == "/camera.mjpg":
                 return self.phat_luong()
             self.tra(404, "text/plain; charset=utf-8", b"Not found")
@@ -330,9 +339,8 @@ def tao_xu_ly(camera, trang_thai):
         def phat_luong(self):
             """Multipart MJPEG từ khung mới nhất. Không có khung mới thì cứ ~1 giây gửi lại khung cũ,
             để may_chu (chờ đọc tối đa 3 giây) không tưởng luồng đã chết khi ffmpeg đang chạy lại."""
-            jpeg, _ = camera.lay()
-            if jpeg is None:
-                return self.tra(503, "text/plain; charset=utf-8", "Chưa có khung hình".encode())
+            if not self.khung_con_moi():
+                return
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=khung")
             self.send_header("Cache-Control", "no-cache")

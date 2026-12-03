@@ -151,6 +151,43 @@ class TestGioiHanLog(unittest.TestCase):
         self.assertTrue(g.loi("hỏng A", t0 + 2 * GIAY_10))  # hỏng lại sau khi đã chạy lại thì ghi ngay
 
 
+class TestPhucVu(unittest.TestCase):
+    """/anh.jpg, /camera.mjpg: khung quá cũ (camera chết) thì trả 503, không đưa ảnh cũ."""
+
+    def mo_may(self, tuoi):
+        import http.server, threading
+
+        class GiaCamera:
+            def lay(self):
+                return b"\xff\xd8anh\xff\xd9", tuoi
+
+        may = http.server.ThreadingHTTPServer(("127.0.0.1", 0), mat_nha.tao_xu_ly(GiaCamera(), mat_nha.TrangThai()))
+        threading.Thread(target=may.serve_forever, daemon=True).start()
+        self.addCleanup(may.server_close)
+        self.addCleanup(may.shutdown)
+        return may.server_address[1]
+
+    def goi(self, cong, duong):
+        import http.client
+        cn = http.client.HTTPConnection("127.0.0.1", cong, timeout=5)
+        cn.request("GET", duong)
+        tl = cn.getresponse()
+        kq = tl.status, tl.read()
+        cn.close()
+        return kq
+
+    def test_khung_cu_tra_503(self):
+        cong = self.mo_may(mat_nha.KHUNG_CU + 1)
+        for duong in ("/anh.jpg", "/camera.mjpg"):
+            ma, noi_dung = self.goi(cong, duong)
+            self.assertEqual(ma, 503, duong)
+            self.assertIn("Camera", noi_dung.decode("utf-8"))
+
+    def test_khung_moi_tra_anh(self):
+        cong = self.mo_may(1.0)
+        self.assertEqual(self.goi(cong, "/anh.jpg"), (200, b"\xff\xd8anh\xff\xd9"))
+
+
 class TestNhatKy(unittest.TestCase):
     def test_ghi_log_vao_tep(self):
         import tempfile
