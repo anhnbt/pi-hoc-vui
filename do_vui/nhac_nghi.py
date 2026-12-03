@@ -7,11 +7,12 @@ Có buổi học thì 19:15 nhắc nghỉ 5 phút, 19:20 nhắc học tiếp. M�
 Bố mẹ biết chắc hôm nay có buổi học thì bỏ qua bước đếm:  ../vieneu-venv/bin/python nhac_nghi.py --co-hoc
 Chạy thử ngay (đếm 1 phút, chỉ cần thấy 1 người, nhắc liền):  ../vieneu-venv/bin/python nhac_nghi.py --thu
 """
-import datetime, json, os, subprocess, sys, time
+import datetime, json, os, sys, time
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import dem_nguoi
+import loa
 from tao_cau_hoi import AM_THANH, ten_file
 
 THEO_DOI_DEN = (18, 50)   # theo dõi phòng từ lúc chạy đến giờ này
@@ -33,7 +34,7 @@ def tao_giong():
 
 
 def noi(cau):
-    subprocess.run(["aplay", "-q", os.path.join(AM_THANH, ten_file(cau))])
+    loa.phat(os.path.join(AM_THANH, ten_file(cau)))
 
 
 def doi_den(gio_phut):

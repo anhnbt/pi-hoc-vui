@@ -1,0 +1,117 @@
+import datetime, os, sys, unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import cau_noi
+import mat_nha
+import thiet_lap
+
+GIAY_10 = datetime.timedelta(seconds=10)
+
+
+def chay(bo_nhac, tu, den, n_bo, n_con, n_tong, co_vung):
+    """Đưa mẫu 10 giây một lần từ `tu` tới hết `den`; trả [(thời điểm, các câu)] của các lần có câu."""
+    mau = {"bo": [], "con": [], "tong": []}
+    ra = []
+    t = tu
+    while t <= den:
+        for ten, n in (("bo", n_bo), ("con", n_con), ("tong", n_tong)):
+            mat_nha.them_mau(mau[ten], t, n)
+        cau = bo_nhac.buoc(t, mau["bo"], mau["con"], mau["tong"], co_vung)
+        if cau:
+            ra.append((t, cau))
+        t += GIAY_10
+    return ra
+
+
+class TestTachJpeg(unittest.TestCase):
+    def test_tach_jpeg_qua_nhieu_manh(self):
+        a = b"\xff\xd8" + b"anh-mot" + b"\xff\xd9"
+        b = b"\xff\xd8" + b"anh-hai" + b"\xff\xd9"
+        luong = b"rac" + a + b
+        tach = mat_nha.TachJpeg()
+        ra = tach.them(luong[:8]) + tach.them(luong[8:15]) + tach.them(luong[15:])
+        self.assertEqual(ra, [a, b])
+
+    def test_cat_giua_dau_danh_dau(self):
+        a = b"\xff\xd8" + b"x" + b"\xff\xd9"
+        tach = mat_nha.TachJpeg()
+        ra = tach.them(b"rac\xff") + tach.them(b"\xd8x\xff") + tach.them(b"\xd9")
+        self.assertEqual(ra, [a])
+
+    def test_rac_khong_lam_dem_phinh(self):
+        tach = mat_nha.TachJpeg()
+        for _ in range(100):
+            self.assertEqual(tach.them(b"r" * 1000), [])
+        self.assertLess(len(tach._dem), 10)
+
+
+class TestMau(unittest.TestCase):
+    def test_chi_giu_5_phut(self):
+        mau = []
+        t0 = datetime.datetime(2026, 11, 30, 15, 0)
+        for i in range(60):
+            mat_nha.them_mau(mau, t0 + i * GIAY_10, 1)
+        self.assertEqual(mau[-1][0], t0 + 59 * GIAY_10)
+        self.assertTrue(all(mau[-1][0] - t <= datetime.timedelta(minutes=5) for t, _ in mau))
+        self.assertEqual(len(mau), 31)
+
+
+class TestBoNhac(unittest.TestCase):
+    def test_bo_nhac_khong_vung_chi_uong_nuoc(self):
+        bo_nhac = mat_nha.Bo_nhac(thiet_lap.MAC_DINH)
+        thu_hai = datetime.datetime(2026, 11, 30)  # weekday() 0, không có gia sư
+        ra = chay(bo_nhac, thu_hai.replace(hour=14, minute=30), thu_hai.replace(hour=15),
+                  n_bo=0, n_con=0, n_tong=1, co_vung=False)
+        self.assertEqual(ra, [(thu_hai.replace(hour=15), [cau_noi.UONG_NUOC])])
+
+    def test_bo_nhac_khong_vung_bo_ngoi_lau_khong_nhac_dung_day(self):
+        bo_nhac = mat_nha.Bo_nhac(thiet_lap.MAC_DINH)
+        thu_hai = datetime.datetime(2026, 11, 30)
+        ra = chay(bo_nhac, thu_hai.replace(hour=9), thu_hai.replace(hour=10, minute=30),
+                  n_bo=1, n_con=0, n_tong=1, co_vung=False)
+        self.assertEqual(ra, [])
+
+    def test_bo_nhac_ngu(self):
+        bo_nhac = mat_nha.Bo_nhac(thiet_lap.MAC_DINH)
+        thu_hai = datetime.datetime(2026, 11, 30)
+        ra = chay(bo_nhac, thu_hai.replace(hour=20, minute=59), thu_hai.replace(hour=21),
+                  n_bo=0, n_con=1, n_tong=1, co_vung=True)
+        self.assertEqual(ra, [(thu_hai.replace(hour=21), [cau_noi.NHAC_NGU])])
+
+    def test_bo_nhac_dung_day(self):
+        bo_nhac = mat_nha.Bo_nhac(thiet_lap.MAC_DINH)
+        thu_hai = datetime.datetime(2026, 11, 30)
+        ra = chay(bo_nhac, thu_hai.replace(hour=9), thu_hai.replace(hour=9, minute=50),
+                  n_bo=1, n_con=0, n_tong=1, co_vung=True)
+        self.assertEqual(ra, [(thu_hai.replace(hour=9, minute=50), [cau_noi.DUNG_DAY])])
+
+    def test_doi_thiet_lap_khong_mat_trang_thai(self):
+        bo_nhac = mat_nha.Bo_nhac(thiet_lap.MAC_DINH)
+        thu_hai = datetime.datetime(2026, 11, 30)
+        mau = {"bo": [], "con": [], "tong": []}
+        t = thu_hai.replace(hour=9)
+        ra = []
+        while t <= thu_hai.replace(hour=9, minute=30):
+            for ten in mau:
+                mat_nha.them_mau(mau[ten], t, 1 if ten != "con" else 0)
+            if t == thu_hai.replace(hour=9, minute=20):
+                bo_nhac.dat_cai(dict(thiet_lap.MAC_DINH, dung_day_sau=25))
+            ra += [(t, c) for c in bo_nhac.buoc(t, mau["bo"], mau["con"], mau["tong"], True)]
+            t += GIAY_10
+        self.assertEqual(ra, [(thu_hai.replace(hour=9, minute=25), cau_noi.DUNG_DAY)])
+
+
+class TestNhatKy(unittest.TestCase):
+    def test_ghi_log_vao_tep(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as thu_muc:
+            duong = os.path.join(thu_muc, "log.txt")
+            mat_nha.ghi_log("thử một dòng", duong)
+            with open(duong, encoding="utf-8") as f:
+                dong = f.read()
+        self.assertRegex(dong, r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d thử một dòng\n$")
+
+
+if __name__ == "__main__":
+    unittest.main()
