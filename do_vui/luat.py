@@ -34,7 +34,7 @@ def trong_gio_gia_su(bay_gio):
 
 
 def dang_tranh(bay_gio):
-    """Lúc không nên nhắc uống nước: quanh giờ nhắc nghỉ/việc tối, và cả giờ học với cô."""
+    """Lúc không nên nhắc uống nước, đứng dậy: quanh giờ nhắc nghỉ/việc tối, và cả giờ học với cô."""
     hm = _hm(bay_gio)
     if bay_gio.weekday() in NGAY_GIA_SU and IM_GIA_SU_TU <= hm < GIA_SU_DEN:
         return True
@@ -54,7 +54,8 @@ def co_nguoi(mau, bay_gio):
 
 
 class NhacDungDay:
-    """Bố ngồi liền `dung_day_sau` phút thì nhắc đứng dậy; hoãn nếu con đang ngồi ở bàn của con."""
+    """Bố ngồi liền `dung_day_sau` phút thì nhắc đứng dậy; hoãn nếu con đang ngồi ở bàn của con,
+    hoặc đang lúc im lặng (dang_tranh: giờ học với cô, quanh các câu nhắc khác)."""
 
     def __init__(self, cai):
         self.ngoi_lau = datetime.timedelta(minutes=cai["dung_day_sau"])
@@ -81,7 +82,7 @@ class NhacDungDay:
             self.ngoi_tu = bay_gio
         if not self.cho and bay_gio - self.ngoi_tu >= self.ngoi_lau:
             self.cho = True
-        if self.cho and con is False:
+        if self.cho and con is False and not dang_tranh(bay_gio):  # giờ học với cô, giờ nhắc khác: giữ lại
             self.cho = False
             self.ngoi_tu = bay_gio
             return True

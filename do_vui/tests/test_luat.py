@@ -78,6 +78,19 @@ class TestNhacDungDay(unittest.TestCase):
         chay(n, luc(9, 55), 3, False, True)      # bố rời ghế 3 phút
         self.assertEqual(chay(n, luc(9, 59), 5, True, False), [])
 
+    def test_dung_day_im_trong_gio_gia_su(self):
+        # Thứ Tư, bố ngồi từ 18:00, bàn con trống: đủ 50 phút lúc 18:50 nhưng đang giờ học với cô
+        n = NhacDungDay(CAI)
+        da_nhac = chay(n, luc(18, 0, NGAY_CO_GIA_SU), 150, True, False)
+        # im trong 18:25–20:00, và 5 phút sau câu nhắc dọn đồ chơi 20:00; nhắc lúc đầu tiên được phép
+        self.assertEqual(da_nhac[0], (20, 5))
+
+    def test_dung_day_cho_qua_gio_tranh_roi_ma_bo_da_roi_ghe_thi_khong_nhac(self):
+        n = NhacDungDay(CAI)
+        chay(n, luc(18, 0, NGAY_CO_GIA_SU), 110, True, False)   # tới 19:50, đang chờ
+        chay(n, luc(19, 51, NGAY_CO_GIA_SU), 4, False, False)   # bố rời ghế 4 phút: đếm lại
+        self.assertEqual(chay(n, luc(19, 56, NGAY_CO_GIA_SU), 20, True, False), [])
+
     def test_chua_chia_vung_khong_nhac_dung_day(self):
         self.assertEqual(chay(NhacDungDay(CAI), luc(9, 0), 120, None, None), [])
 
