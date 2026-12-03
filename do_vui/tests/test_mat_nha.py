@@ -45,6 +45,27 @@ class TestTachJpeg(unittest.TestCase):
             self.assertEqual(tach.them(b"r" * 1000), [])
         self.assertLess(len(tach._dem), 10)
 
+    def test_thieu_cuoi_anh_khong_lam_dem_phinh(self):
+        tach = mat_nha.TachJpeg(toi_da=5000)
+        for _ in range(100):
+            self.assertEqual(tach.them(b"\xff\xd8" + b"r" * 1000), [])
+            self.assertLessEqual(len(tach._dem), 5000)
+        tot = b"\xff\xd8" + b"tot" + b"\xff\xd9"
+        self.assertEqual(tach.them(tot + tot), [tot, tot])
+
+    def test_qua_tran_bo_toi_dau_anh_sau(self):
+        tach = mat_nha.TachJpeg(toi_da=50)
+        tot = b"\xff\xd8" + b"tot" + b"\xff\xd9"
+        self.assertEqual(tach.them(b"\xff\xd8" + b"r" * 100 + tot), [tot])
+
+
+class TestCanhGac(unittest.TestCase):
+    def test_khoi_dong_lai_khi_lau_khong_co_khung(self):
+        self.assertFalse(mat_nha.can_khoi_dong_lai(100.0, 129.0))
+        self.assertTrue(mat_nha.can_khoi_dong_lai(100.0, 130.0))
+        self.assertTrue(mat_nha.can_khoi_dong_lai(100.0, 200.0, toi_da=60))
+        self.assertFalse(mat_nha.can_khoi_dong_lai(100.0, 159.0, toi_da=60))
+
 
 class TestMau(unittest.TestCase):
     def test_chi_giu_5_phut(self):

@@ -40,9 +40,14 @@ def ghi_log(dong, duong=None):
 
 
 class TachJpeg:
-    """Tách các ảnh JPEG trọn vẹn (từ FFD8 tới FFD9) ra khỏi luồng byte đến theo từng mảnh."""
+    """Tách các ảnh JPEG trọn vẹn (từ FFD8 tới FFD9) ra khỏi luồng byte đến theo từng mảnh.
 
-    def __init__(self):
+    Ảnh bị cụt (gặp FFD8 mới trước FFD9) thì bỏ. Phần đang chờ dài quá `toi_da` byte mà chưa có FFD9 thì
+    nhảy tới FFD8 sau cùng, không có thì bỏ hết: bộ đệm không bao giờ phình mãi.
+    """
+
+    def __init__(self, toi_da=8 * 1024 * 1024):
+        self.toi_da = toi_da
         self._dem = bytearray()
 
     def them(self, du_lieu):
@@ -56,8 +61,13 @@ class TachJpeg:
                 return anh
             cuoi = self._dem.find(_EOI, dau + 2)
             if cuoi < 0:
-                del self._dem[:dau]
-                return anh
+                if len(self._dem) - dau <= self.toi_da:
+                    del self._dem[:dau]
+                    return anh
+                sau = self._dem.rfind(_SOI, dau + 2)
+                del self._dem[:sau if sau >= 0 else -1]
+                continue
+            dau = self._dem.rfind(_SOI, dau, cuoi)
             anh.append(bytes(self._dem[dau:cuoi + 2]))
             del self._dem[:cuoi + 2]
 
@@ -129,6 +139,11 @@ def giai_ma(jpeg):
     return np.frombuffer(anh, np.uint8).reshape(CAO, RONG, 3)
 
 
+def can_khoi_dong_lai(lan_cuoi, bay_gio, toi_da=KHUNG_CU):
+    """Đã `toi_da` giây (đồng hồ monotonic) không có khung mới thì coi như ffmpeg treo."""
+    return bay_gio - lan_cuoi >= toi_da
+
+
 class Camera:
     """Chạy ffmpeg đọc webcam, giữ khung mới nhất. ffmpeg chết thì 5 giây sau chạy lại."""
 
@@ -152,12 +167,23 @@ class Camera:
             self._doi.wait_for(lambda: self.so != so_cu, toi_da)
             return self.khung, self.so
 
+    def _canh_gac(self, p, bat_dau):
+        """ffmpeg treo (không chết, không ra khung) thì giết nó để chay() khởi động lại."""
+        while p.poll() is None:
+            time.sleep(5)
+            with self._doi:
+                lan_cuoi = max(self.luc, bat_dau)
+            if p.poll() is None and can_khoi_dong_lai(lan_cuoi, time.monotonic()):
+                p.kill()
+                return
+
     def chay(self):
         dang_loi = False
         while True:
             co_khung = False
             try:
                 with subprocess.Popen(LENH_CAMERA, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+                    threading.Thread(target=self._canh_gac, args=(p, time.monotonic()), daemon=True).start()
                     tach = TachJpeg()
                     while manh := p.stdout.read1(65536):
                         for jpeg in tach.them(manh):
@@ -324,13 +350,15 @@ def tao_xu_ly(camera, trang_thai):
 
 
 def main():
+    # Trên Linux nice tính theo từng luồng và chỉ truyền cho luồng/tiến trình con tạo sau đó,
+    # nên phải gọi trước khi chạy luồng đếm (YOLO) và ffmpeg: nhường CPU cho máy chủ, trò chơi và TV.
+    os.nice(19)
     ghi_log("Mắt Nhà khởi động")
     camera, trang_thai = Camera(), TrangThai()
     threading.Thread(target=camera.chay, daemon=True).start()
     threading.Thread(target=vong_dem, args=(camera, trang_thai), daemon=True).start()
     may = http.server.ThreadingHTTPServer(("127.0.0.1", CONG), tao_xu_ly(camera, trang_thai))
     may.daemon_threads = True
-    os.nice(19)  # nhường CPU cho máy chủ, trò chơi và TV
     may.serve_forever()
 
 
