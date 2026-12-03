@@ -172,15 +172,21 @@ $("nut-vao").addEventListener("click", function () {
   goi("/cai-dat").then(function (c) { luu_pin(p); $("pin-nhap").value = ""; vao_chinh_voi(c); bao(""); }).catch(loi_chung);
 });
 
+// loi_xong: câu báo, hoặc hàm nhận trạng thái mới và trả câu báo
 function bam_nut(id, duong, loi_xong) {
   $(id).addEventListener("click", function () {
     var nut = $(id);
     nut.disabled = true;
-    goi(duong, { method: "POST" }).then(function (t) { ve_trang_thai(t); bao(loi_xong); })
-      .catch(loi_chung).then(function () { nut.disabled = false; });
+    goi(duong, { method: "POST" }).then(function (t) {
+      ve_trang_thai(t);
+      bao(typeof loi_xong === "function" ? loi_xong(t) : loi_xong);
+    }).catch(loi_chung).then(function () { nut.disabled = false; });
   });
 }
-bam_nut("nut-them", "/con/them", "✅ Đã cho thêm 15 phút");
+// Giờ ngủ thì thêm phút không mở được trò: máy vẫn ghi, nhưng báo bố mẹ dùng nút mở khoá
+bam_nut("nut-them", "/con/them", function (t) {
+  return t.khoa === "di_ngu" ? "Đang giờ ngủ — dùng “Mở khoá hôm nay” nếu muốn cho chơi" : "✅ Đã cho thêm 15 phút";
+});
 bam_nut("nut-mo-khoa", "/con/mo-khoa", "✅ Đã mở khoá hôm nay");
 bam_nut("nut-ngu", "/con/ngu", "✅ Đã ghi: con đi ngủ");
 bam_nut("nut-day", "/con/day", "✅ Đã ghi: con dậy");
