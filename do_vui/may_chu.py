@@ -1,12 +1,21 @@
 """Máy chủ cho trò Đố vui: phục vụ trang web, và chuyển phím từ điều khiển TV (HDMI-CEC)
-hoặc tay cầm điện thoại (/tay-cam) sang trang."""
-import array, collections, datetime, glob, http.server, json, math, os, queue, re, socket, subprocess, tempfile, threading, time
+hoặc tay cầm điện thoại (/tay-cam) sang trang. Đếm giờ chơi TV, khoá khi hết giờ / giờ ngủ,
+chuyển tiếp hình webcam từ Mắt Nhà, và các API bố mẹ (cần PIN)."""
+import array, collections, copy, datetime, glob, http.client, http.server, json, math, os, queue, re, socket, sqlite3, subprocess, tempfile, threading, time
+import urllib.request
 from urllib.parse import urlparse, parse_qs
 
 import serial  # pyserial, có sẵn trên Raspberry Pi OS
 
+import bao_cao
+import cau_noi
+import gio_choi
 import lich
+import loa
+import so_nhat_ky
+import thiet_lap
 import video
+import vung
 from tao_be import CANH_BAO_KHOC
 from tao_cau_hoi import AM_THANH, KET_QUA, ten_file
 
@@ -21,9 +30,14 @@ PHIM_CEC = {  # mã nút điều khiển theo chuẩn CEC
 
 PHIM_HOP_LE = set(PHIM_CEC.values()) | {"camera", "man_cho", "dong_ho"}
 
-# Webcam Logitech C920 cắm USB vào Pi: trang camera trên TV lấy hình từ đây.
-# Mỗi lúc chỉ một chương trình mở được webcam: đang xem camera thì lần đếm người (nhắc uống nước) bị bỏ qua.
-WEBCAM = "/dev/video0"
+# Webcam do Mắt Nhà (mat_nha.py) giữ một mình, nghe ở 127.0.0.1:8081. Máy chủ này chỉ chuyển tiếp.
+MAT_NHA = "http://127.0.0.1:8081"
+DUONG_MAT_NHA = {"/camera.mjpg": "/camera.mjpg", "/mat/anh.jpg": "/anh.jpg", "/mat/hien-tai": "/hien-tai"}
+_mo_mat_nha = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # không đi qua proxy
+
+TRO_HOP_LE = {"do_vui", "be"}  # trò gửi nhịp giờ chơi lên /choi
+THEM_PHUT = 15                  # nút "cho thêm" của bố mẹ
+TRANG_CON = {"/con": "/con.html", "/bao-cao-trang": "/bao_cao.html", "/chia-vung": "/chia_vung.html"}
 
 # Báo khi em bé khóc: đo độ to micro webcam mỗi nửa giây (chỉ đo, không ghi âm lại).
 # Mặc định TẮT: webcam đặt chỗ người lớn nói chuyện, tiếng nói đo được -13 đến -33 dBFS nên độ to
@@ -61,17 +75,137 @@ def gui_phim(phim):
         q.put(phim)
 
 
-def trang_thai_bay_gio(bay_gio):
-    ngay = bay_gio.date()
-    return lich.trang_thai(bay_gio, lich.doc_nghi_hoc(NGHI_HOC, ngay), lich.doc_gia_su(GIA_SU, ngay))
-
-
 def ghi_nhat_ky(dong):
     try:
         with open(NHAT_KY, "a", encoding="utf-8") as f:
             f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {dong}\n")
     except OSError:
         pass
+
+
+# --- Giờ chơi TV: một đồng hồ chung, mọi lần dùng đều giữ khoa_dong_ho ---
+khoa_dong_ho = threading.Lock()
+_dong_ho = None
+
+
+def dong_ho():
+    """Gọi khi đang giữ khoa_dong_ho. Mở lần đầu khi cần (import may_chu không đọc tệp)."""
+    global _dong_ho
+    if _dong_ho is None:
+        _dong_ho = gio_choi.DongHo(gio_choi.TEP)
+    return _dong_ho
+
+
+class _DongHoXem(gio_choi.DongHo):
+    """Bản sao chỉ để xem: không ghi tệp."""
+    def _ghi(self):
+        pass
+
+
+def doc_cai():
+    return thiet_lap.doc(thiet_lap.TEP)
+
+
+def an_pin(cai):
+    """Thiết lập gửi ra trang: không bao giờ kèm mã PIN (kể cả bản băm)."""
+    return {k: v for k, v in cai.items() if k != "pin"}
+
+
+def lam_an_toan(viec, *a):
+    """Chạy một việc có ghi tệp giờ chơi; ghi hỏng thì chỉ ghi log (đồng hồ trong bộ nhớ vẫn đúng)."""
+    try:
+        return viec(*a)
+    except OSError as loi:
+        ghi_nhat_ky(f"Không ghi được giờ chơi: {loi!r}")
+
+
+def khoa_luc(bay_gio, cai):
+    """gio_choi.trang_thai_khoa trên đồng hồ chung. Gọi khi đang giữ khoa_dong_ho."""
+    dh = dong_ho()
+    kq = lam_an_toan(gio_choi.trang_thai_khoa, bay_gio, dh, cai)
+    return kq if kq is not None else gio_choi.trang_thai_khoa(bay_gio, dh, cai)  # lần 2 không ghi nữa
+
+
+def ghi_vao_so(viec, *a):
+    """Mở SQLite cho một lần ghi rồi đóng (kết nối không dùng chung giữa các luồng được)."""
+    try:
+        cn = so_nhat_ky.mo(so_nhat_ky.DB)
+        try:
+            viec(cn, *a)
+        finally:
+            cn.close()
+    except (OSError, sqlite3.Error) as loi:
+        ghi_nhat_ky(f"Không ghi được nhật ký Mắt Nhà: {loi!r}")
+
+
+def ghi_su_kien(loai, chi_tiet="", bay_gio=None):
+    ghi_vao_so(so_nhat_ky.ghi_su_kien, bay_gio or datetime.datetime.now(), loai, chi_tiet)
+
+
+def trang_thai_con(bay_gio):
+    cai = doc_cai()
+    with khoa_dong_ho:
+        kq = khoa_luc(bay_gio, cai)
+        dh = dong_ho()
+        da_choi, them = dh.giay, dh.them_phut
+    return {"khoa": kq["khoa"], "con_phut": kq["con_phut"], "da_choi_phut": int(da_choi // 60),
+            "gioi_han_phut": gio_choi._gioi_han(bay_gio, cai) + them, "co_pin": bool(cai["pin"])}
+
+
+def trang_thai_bay_gio(bay_gio):
+    """Màn hình chờ. Xem trên bản sao của đồng hồ, để /man-cho/trang-thai?gio=<ngày khác> không đặt lại
+    giờ chơi hôm nay."""
+    cai = doc_cai()
+    with khoa_dong_ho:
+        xem = copy.copy(dong_ho())
+    xem.__class__ = _DongHoXem
+    khoa = gio_choi.trang_thai_khoa(bay_gio, xem, cai)["khoa"]
+    ngay = bay_gio.date()
+    return lich.trang_thai(bay_gio, lich.doc_nghi_hoc(NGHI_HOC, ngay), lich.doc_gia_su(GIA_SU, ngay),
+                           khoa=khoa)
+
+
+def phat_cau(cau):
+    """Phát một câu trong cau_noi qua loa chung. Chưa có giọng đọc thì ghi log và bỏ qua."""
+    tep = cau_noi.tep(cau)
+    if not os.path.exists(tep):
+        ghi_nhat_ky(f"Thiếu giọng đọc: {cau}")
+        return
+    try:
+        loa.phat(tep)
+    except Exception as loi:
+        ghi_nhat_ky(f"Lỗi phát loa: {loi!r}")
+
+
+def canh_khoa_mot_lan(bay_gio, nho):
+    """nho giữ lần trước: {"khoa": ..., "sap_het_ngay": ngày chơi đã báo sắp hết}."""
+    cai = doc_cai()
+    with khoa_dong_ho:
+        tt = khoa_luc(bay_gio, cai)
+        ngay = dong_ho().ngay
+    khoa = tt["khoa"]
+    if khoa and nho.get("khoa") is None:
+        gui_phim("man_cho")
+        ghi_su_kien("khoa", khoa, bay_gio)
+        ghi_nhat_ky(f"Khoá trò chơi: {khoa}")
+        if khoa == "het_gio":
+            phat_cau(cau_noi.HET_GIO)
+    nho["khoa"] = khoa
+    if tt["sap_het"] and nho.get("sap_het_ngay") != ngay:
+        nho["sap_het_ngay"] = ngay
+        ghi_su_kien("sap_het", str(tt["con_phut"]), bay_gio)
+        phat_cau(cau_noi.SAP_HET)
+
+
+def canh_khoa():
+    """15 giây một lần: vừa khoá thì đưa TV về màn hình chờ; sắp hết giờ thì nhắc một lần trong ngày."""
+    nho = {}
+    while True:
+        try:
+            canh_khoa_mot_lan(datetime.datetime.now(), nho)
+        except Exception as loi:
+            ghi_nhat_ky(f"Lỗi luồng canh khoá: {loi!r}")
+        time.sleep(15)
 
 
 def nhac_theo_lich():
@@ -89,7 +223,7 @@ def nhac_theo_lich():
                 gui_phim("man_cho")  # đổi màn hình cùng lúc với giọng đọc
                 tep = os.path.join(AM_THANH, ten_file(cau))
                 if os.path.exists(tep):
-                    subprocess.run(["aplay", "-q", tep], timeout=30)
+                    loa.phat(tep)
                 else:
                     ghi_nhat_ky(f"Thiếu giọng đọc cho màn hình chờ: {cau}")
         except Exception as loi:
@@ -122,7 +256,7 @@ def noi_loi_nhan(chu, loa):
             tam = tep = tempfile.mktemp(suffix=".wav")
             doc_bang_piper(chu, tep)
         try:
-            subprocess.run(["aplay", "-q", tep])
+            loa.phat(tep, timeout=60)
         finally:
             if tam:
                 os.remove(tam)
@@ -132,7 +266,8 @@ def noi_loi_nhan(chu, loa):
 
 def bao_khoc(db):
     gui_phim("camera")  # TV chuyển sang camera, trừ khi anh đang chơi dở một lượt
-    subprocess.Popen(["aplay", "-q", os.path.join(AM_THANH, ten_file(CANH_BAO_KHOC))])
+    threading.Thread(target=loa.phat, args=(os.path.join(AM_THANH, ten_file(CANH_BAO_KHOC)),),
+                     daemon=True).start()  # như Popen cũ: không chặn luồng nghe khóc
     with open(NHAT_KY, "a", encoding="utf-8") as f:
         f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} Báo em bé khóc (to nhất {db:.0f} dBFS)\n")
 
@@ -246,10 +381,121 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
             return self.tra_json(video.danh_sach()) if video.xoa(ten) else self.tra_loi_chu(404, "Không thấy video")
         return self.tra_loi_chu(404)
 
+    # --- Giờ chơi và API bố mẹ ---
+    def dung_pin(self):
+        """PIN trong header X-Ma-Pin. Sai, thiếu hoặc chưa đặt PIN thì trả 403 luôn."""
+        if thiet_lap.dung_pin(doc_cai(), self.headers.get("X-Ma-Pin", "")):
+            return True
+        self.tra_loi_chu(403, "Sai mã PIN")
+        return False
+
+    def doc_json(self):
+        do_dai = int(self.headers.get("Content-Length") or 0)
+        if not 0 <= do_dai <= 65536:
+            raise ValueError("dữ liệu quá lớn")
+        return json.loads(self.rfile.read(do_dai).decode("utf-8"))
+
+    def xu_ly_choi(self, url):
+        """Trò đang chơi gửi nhịp mỗi vài giây: cộng giờ chơi, trả trạng thái khoá."""
+        tro = parse_qs(url.query).get("tro", [""])[0]
+        if tro not in TRO_HOP_LE:
+            return self.tra_loi_chu(400, "tro phải là do_vui hoặc be")
+        bay_gio = datetime.datetime.now()
+        cai = doc_cai()
+        with khoa_dong_ho:
+            dh = dong_ho()
+            ngay, truoc = dh.ngay, dh.giay
+            lam_an_toan(dh.nhip, bay_gio, cai)
+            cong = dh.giay - (truoc if dh.ngay == ngay else 0)  # sang ngày mới thì giây đã về 0
+            kq = khoa_luc(bay_gio, cai)
+        ghi_vao_so(so_nhat_ky.ghi_nhip_choi, bay_gio, tro, cong)
+        return self.tra_json(kq)
+
+    def xu_ly_bo_me(self, url):
+        duong = url.path
+        if duong == "/con/dat-pin":  # chỉ đặt được lần đầu; đổi PIN thì sửa tay thiet_lap.json trên Pi
+            if doc_cai()["pin"]:
+                return self.tra_loi_chu(403, "Đã có mã PIN")
+            try:
+                thiet_lap.dat_pin(parse_qs(url.query).get("pin", [""])[0], thiet_lap.TEP)
+            except ValueError as loi:
+                return self.tra_loi_chu(400, str(loi))
+            return self.tra_json({"ok": True})
+        if duong not in ("/con/them", "/con/mo-khoa", "/con/ngu", "/con/day", "/cai-dat", "/vung"):
+            return self.tra_loi_chu(404)
+        if not self.dung_pin():
+            return
+        bay_gio = datetime.datetime.now()
+        if duong in ("/cai-dat", "/vung"):
+            try:
+                du_lieu = self.doc_json()
+                if not isinstance(du_lieu, dict):
+                    raise ValueError("cần một đối tượng JSON")
+                if duong == "/vung":
+                    vung.ghi(du_lieu, vung.TEP)
+                    return self.tra_json({"ok": True})
+                return self.tra_json(an_pin(thiet_lap.ghi(du_lieu, thiet_lap.TEP)))
+            except ValueError as loi:
+                return self.tra_loi_chu(400, str(loi))
+        cai = doc_cai()
+        if duong == "/con/them":
+            with khoa_dong_ho:
+                lam_an_toan(dong_ho().them, THEM_PHUT, bay_gio, cai)
+            ghi_su_kien("them", f"bo_me {THEM_PHUT}", bay_gio)
+        elif duong == "/con/mo-khoa":
+            with khoa_dong_ho:
+                lam_an_toan(dong_ho().mo_khoa_hom_nay, bay_gio, cai)
+            ghi_su_kien("mo_khoa", "bo_me", bay_gio)
+        else:  # /con/ngu, /con/day: bố mẹ bấm giờ ngủ, giờ dậy cho báo cáo
+            ghi_su_kien(duong[len("/con/"):], "bo_me", bay_gio)
+        return self.tra_json(trang_thai_con(bay_gio))
+
+    def tra_bao_cao(self, query):
+        q = parse_qs(query)
+        kieu = q.get("kieu", ["ngay"])[0]
+        try:
+            ngay = (datetime.date.fromisoformat(q["ngay"][0]) if "ngay" in q
+                    else gio_choi.ngay_choi(datetime.datetime.now()))
+        except ValueError:
+            return self.tra_loi_chu(400, "ngay phải dạng YYYY-MM-DD")
+        if kieu not in ("ngay", "tuan"):
+            return self.tra_loi_chu(400, "kieu phải là ngay hoặc tuan")
+        try:
+            cn = so_nhat_ky.mo(so_nhat_ky.DB)
+            try:
+                kq = (bao_cao.ngay if kieu == "ngay" else bao_cao.tuan)(cn, ngay, KET_QUA)
+            finally:
+                cn.close()
+        except (OSError, sqlite3.Error) as loi:
+            ghi_nhat_ky(f"Không đọc được nhật ký Mắt Nhà: {loi!r}")
+            return self.tra_loi_chu(500, "Không đọc được nhật ký")
+        return self.tra_json(kq)
+
+    def chuyen_tiep(self, duong):
+        """Lấy từ Mắt Nhà rồi gửi nguyên cho trang. Luồng MJPEG chảy qua tới khi trang đóng."""
+        try:
+            tl = _mo_mat_nha.open(MAT_NHA + duong, timeout=3)
+        except (OSError, http.client.HTTPException, ValueError):  # gồm cả URLError, HTTPError
+            return self.tra_loi_chu(503, "Camera chưa sẵn sàng")
+        with tl:
+            self.send_response(tl.status)
+            self.send_header("Content-Type", tl.headers.get("Content-Type", "application/octet-stream"))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            try:
+                while khoi := tl.read1(65536):
+                    self.wfile.write(khoi)
+            except (OSError, http.client.HTTPException):  # trang đã đóng, hoặc Mắt Nhà dừng
+                pass
+
     def do_POST(self):
         url = urlparse(self.path)
         if url.path.startswith("/video/"):
             return self.xu_ly_video(url)
+        if url.path == "/choi":
+            return self.xu_ly_choi(url)
+        if url.path.startswith("/con/") or url.path in ("/cai-dat", "/vung"):
+            return self.xu_ly_bo_me(url)
         if url.path == "/ket-qua":
             # Đố vui báo con trả lời đúng hay sai: tối Chủ nhật sinh đề mới thì giữ lại câu con hay sai
             q = parse_qs(url.query)
@@ -306,6 +552,18 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
         if self.path == "/dia-chi":
             return self.tra_loi_chu(200, f"http://{dia_chi_ip()}:8080/tay-cam")
         duong = urlparse(self.path).path
+        if duong in TRANG_CON:
+            self.path = duong = TRANG_CON[duong]
+        if duong in DUONG_MAT_NHA:
+            return self.chuyen_tiep(DUONG_MAT_NHA[duong])
+        if duong == "/con/trang-thai":
+            return self.tra_json(trang_thai_con(datetime.datetime.now()))
+        if duong in ("/cai-dat", "/bao-cao"):
+            if not self.dung_pin():
+                return
+            if duong == "/cai-dat":
+                return self.tra_json(an_pin(doc_cai()))
+            return self.tra_bao_cao(urlparse(self.path).query)
         if duong == "/nghi-hoc":
             return self.tra_nghi_hoc()
         if duong == "/man-cho/trang-thai":
@@ -315,8 +573,6 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
             except ValueError:
                 return self.tra_loi_chu(400, "gio phải dạng YYYY-MM-DDTHH:MM")
             return self.tra_json(trang_thai_bay_gio(bay_gio))
-        if duong == "/camera.mjpg":
-            return self.phat_camera()
         if duong == "/video/danh-sach":
             return self.tra_json(video.danh_sach())
         if duong == "/video/anh":
@@ -355,28 +611,6 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(du_lieu)
 
-    def phat_camera(self):
-        """Webcam tự nén MJPEG, ffmpeg chỉ chép nguyên khung hình (không nén lại) để thẻ <img> hiện thẳng.
-        Mỗi trang xem có một ffmpeg riêng, tắt ngay khi trang đóng."""
-        if not os.path.exists(WEBCAM):
-            return self.tra_loi_chu(404, "Chưa cắm webcam")
-        p = subprocess.Popen(
-            ["ffmpeg", "-v", "error", "-f", "v4l2", "-input_format", "mjpeg", "-video_size", "1280x720",
-             "-framerate", "15", "-i", WEBCAM, "-c:v", "copy", "-f", "mpjpeg", "-"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        self.send_response(200)
-        self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=ffmpeg")
-        self.send_header("Cache-Control", "no-cache")
-        self.end_headers()
-        try:
-            while khoi := p.stdout.read1(65536):
-                self.wfile.write(khoi)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-        finally:
-            p.kill()
-            p.wait()
-
     def log_message(self, *a):
         pass
 
@@ -387,6 +621,7 @@ if __name__ == "__main__":
         threading.Thread(target=nghe_khoc, daemon=True).start()
     threading.Thread(target=nghe_hop_nut, daemon=True).start()
     threading.Thread(target=nhac_theo_lich, daemon=True).start()
+    threading.Thread(target=canh_khoa, daemon=True).start()
 
     def mo_san_piper():
         with khoa_noi:
