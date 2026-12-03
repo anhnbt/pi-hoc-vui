@@ -1,4 +1,4 @@
-import http.client, http.server, json, os, socket, sys, tempfile, threading, types, unittest
+import http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, types, unittest
 from datetime import datetime
 from unittest import mock
 
@@ -143,6 +143,30 @@ class TestMayChuCon(CoThuMucTam):
             gia.shutdown()
             gia.server_close()
         self.assertEqual(da_hoi, ["/hien-tai", "/anh.jpg", "/camera.mjpg"])
+
+    # --- Lời nhắn ---
+    def tep_loi_nhan(self, chu):
+        tep = os.path.join(self.tmp.name, may_chu.ten_file(chu))
+        open(tep, "wb").close()
+        return tep
+
+    def test_noi_phat_qua_loa(self):
+        with mock.patch.object(may_chu, "AM_THANH", self.tmp.name):
+            tep = self.tep_loi_nhan("Chào con")
+            ma, _, noi_dung = self.goi("POST", "/noi?loa=pi", "Chào con".encode())
+        self.assertEqual((ma, noi_dung.decode()), (200, "Đã đọc"))
+        self.phat.assert_called_once_with(tep, timeout=60)
+        self.assertIn("Lời nhắn (pi): Chào con", self.nhat_ky())
+
+    def test_noi_khi_loa_hong_bao_loi_ro(self):
+        for loi in (subprocess.TimeoutExpired("aplay", 60), OSError("không có aplay")):
+            self.phat.side_effect = loi
+            with mock.patch.object(may_chu, "AM_THANH", self.tmp.name):
+                self.tep_loi_nhan("Chào con")
+                ma, _, noi_dung = self.goi("POST", "/noi?loa=pi", "Chào con".encode())
+            self.assertEqual(ma, 500)
+            self.assertIn("Loa không phát được", noi_dung.decode())
+        self.assertIn("Lỗi phát loa", self.nhat_ky())
 
     # --- PIN ---
     def test_api_bo_me_can_pin(self):
@@ -330,6 +354,24 @@ class TestCanhKhoa(CoThuMucTam):
 
 def cau_noi_ten(cau):
     return may_chu.ten_file(cau)
+
+
+class TestBaoKhoc(CoThuMucTam):
+    def test_loa_hong_khong_lam_vo_luong(self):
+        self.phat.side_effect = subprocess.TimeoutExpired("aplay", 30)
+
+        class LuongNgay:  # chạy luôn trong luồng test để bắt được lỗi
+            def __init__(self, target, args=(), daemon=None):
+                self.viec, self.args = target, args
+
+            def start(self):
+                self.viec(*self.args)
+
+        with mock.patch.object(may_chu, "gui_phim"), mock.patch.object(may_chu.threading, "Thread", LuongNgay):
+            may_chu.bao_khoc(-20)
+        self.phat.assert_called_once()
+        self.assertIn("Lỗi phát loa", self.nhat_ky())
+        self.assertIn("Báo em bé khóc", self.nhat_ky())
 
 
 class TestCauNoi(unittest.TestCase):

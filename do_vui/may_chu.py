@@ -248,7 +248,7 @@ def doc_bang_piper(chu, tep):
         raise RuntimeError("Piper không đọc được")
 
 
-def noi_loi_nhan(chu, loa):
+def noi_loi_nhan(chu, ten_loa):
     with khoa_noi:
         tep = os.path.join(AM_THANH, ten_file(chu))
         tam = None
@@ -257,16 +257,27 @@ def noi_loi_nhan(chu, loa):
             doc_bang_piper(chu, tep)
         try:
             loa.phat(tep, timeout=60)
+        except (subprocess.TimeoutExpired, OSError) as loi:
+            ghi_nhat_ky(f"Lỗi phát loa: {loi!r}")
+            raise RuntimeError("Loa không phát được") from loi
         finally:
             if tam:
                 os.remove(tam)
     with open(NHAT_KY, "a", encoding="utf-8") as f:
-        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} Lời nhắn ({loa}): {chu}\n")
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} Lời nhắn ({ten_loa}): {chu}\n")
+
+
+def phat_tep(tep):
+    """Phát một tệp qua loa chung trong luồng phụ: loa hỏng thì chỉ ghi log."""
+    try:
+        loa.phat(tep)
+    except Exception as loi:
+        ghi_nhat_ky(f"Lỗi phát loa: {loi!r}")
 
 
 def bao_khoc(db):
     gui_phim("camera")  # TV chuyển sang camera, trừ khi anh đang chơi dở một lượt
-    threading.Thread(target=loa.phat, args=(os.path.join(AM_THANH, ten_file(CANH_BAO_KHOC)),),
+    threading.Thread(target=phat_tep, args=(os.path.join(AM_THANH, ten_file(CANH_BAO_KHOC)),),
                      daemon=True).start()  # như Popen cũ: không chặn luồng nghe khóc
     with open(NHAT_KY, "a", encoding="utf-8") as f:
         f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} Báo em bé khóc (to nhất {db:.0f} dBFS)\n")
