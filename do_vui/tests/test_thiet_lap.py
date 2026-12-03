@@ -38,6 +38,18 @@ class TestThietLap(unittest.TestCase):
             thiet_lap.ghi({"pin": "1234"}, self.tep)
         self.assertFalse(os.path.exists(self.tep))
 
+    def test_gia_tri_nho_nhat(self):
+        for khoa, nho_qua, nho_nhat in (("chu_ky", 4, 5), ("dung_day_sau", 0, 1), ("roi_ghe", 0, 1),
+                                        ("choi_ngay_thuong", -1, 0), ("choi_cuoi_tuan", -1, 0)):
+            with self.assertRaises(ValueError, msg=khoa):
+                thiet_lap.ghi({khoa: nho_qua}, self.tep)
+            self.assertEqual(thiet_lap.ghi({khoa: nho_nhat}, self.tep)[khoa], nho_nhat)
+        # tệp sửa tay có giá trị quá nhỏ thì dùng mặc định
+        with open(self.tep, "w") as f:
+            f.write('{"chu_ky": 0, "dung_day_sau": 0, "roi_ghe": 0}')
+        cai = thiet_lap.doc(self.tep)
+        self.assertEqual((cai["chu_ky"], cai["dung_day_sau"], cai["roi_ghe"]), (10, 50, 3))
+
     def test_pin(self):
         self.assertFalse(thiet_lap.dung_pin(thiet_lap.doc(self.tep), "1234"))
         thiet_lap.dat_pin("1234", self.tep)

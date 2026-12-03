@@ -14,13 +14,15 @@ MAC_DINH = {
     "pin": None,
 }
 
-_SO_NGUYEN = ("choi_ngay_thuong", "choi_cuoi_tuan", "dung_day_sau", "roi_ghe", "chu_ky")
+# số nguyên -> giá trị nhỏ nhất (chơi 0 phút = không cho chơi; chu kỳ đếm dưới 5 giây thì Pi quá tải)
+_SO_NGUYEN = {"choi_ngay_thuong": 0, "choi_cuoi_tuan": 0, "dung_day_sau": 1, "roi_ghe": 1, "chu_ky": 5}
 _GIO = ("gio_ngu", "gio_day")
 
 
 def _hop_le(khoa, gia_tri):
     if khoa in _SO_NGUYEN:
-        return isinstance(gia_tri, int) and not isinstance(gia_tri, bool) and 0 <= gia_tri <= 1440
+        return (isinstance(gia_tri, int) and not isinstance(gia_tri, bool)
+                and _SO_NGUYEN[khoa] <= gia_tri <= 1440)
     if khoa in _GIO:
         return (isinstance(gia_tri, str)
                 and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", gia_tri) is not None)
