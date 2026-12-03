@@ -62,6 +62,27 @@ class TachJpeg:
             del self._dem[:cuoi + 2]
 
 
+class GioiHanLog:
+    """Lỗi lặp lại mỗi vòng thì không ghi tràn log: cùng một lỗi chỉ ghi mỗi giờ một lần, lỗi khác thì ghi ngay."""
+
+    def __init__(self, cach=datetime.timedelta(hours=1)):
+        self.cach = cach
+        self.thong_diep = self.luc = None
+
+    def loi(self, thong_diep, bay_gio):
+        """Có nên ghi lỗi này không."""
+        if thong_diep == self.thong_diep and bay_gio - self.luc < self.cach:
+            return False
+        self.thong_diep, self.luc = thong_diep, bay_gio
+        return True
+
+    def on(self):
+        """Gọi sau một lần chạy được; True đúng một lần sau chuỗi lỗi (để ghi "đã chạy lại")."""
+        dang_loi = self.thong_diep is not None
+        self.thong_diep = self.luc = None
+        return dang_loi
+
+
 def them_mau(mau, t, n):
     """Thêm mẫu (t, n) vào danh sách của một vùng, bỏ các mẫu cũ hơn 5 phút."""
     mau.append((t, n))
@@ -228,13 +249,17 @@ def _vong_dem(camera, trang_thai, duong_db):
     ngay_don = bay_gio.date() if bay_gio.hour >= 3 else bay_gio.date() - datetime.timedelta(days=1)
     bo_nhac = Bo_nhac(thiet_lap.doc())
     mau = {"bo": [], "con": [], "tong": []}
+    gioi_han = GioiHanLog()
     while True:
         bat_dau = time.monotonic()
         cai = thiet_lap.doc()
         try:
             dem_mot_lan(camera, cn, mau, trang_thai)
+            if gioi_han.on():
+                ghi_log("Mắt Nhà: đếm người chạy lại bình thường")
         except Exception as loi:
-            ghi_log(f"Mắt Nhà: lỗi đếm người: {loi!r}")
+            if gioi_han.loi(repr(loi), datetime.datetime.now()):
+                ghi_log(f"Mắt Nhà: lỗi đếm người: {loi!r}")
         try:  # luật vẫn bước khi đếm hỏng: mẫu cũ dần thành "không biết" và các chuỗi ngồi được xoá
             bo_nhac.dat_cai(cai)
             co_vung = vung.doc() is not None

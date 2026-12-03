@@ -102,6 +102,34 @@ class TestBoNhac(unittest.TestCase):
         self.assertEqual(ra, [(thu_hai.replace(hour=9, minute=25), cau_noi.DUNG_DAY)])
 
 
+class TestGioiHanLog(unittest.TestCase):
+    def test_cung_loi_chi_ghi_moi_gio_mot_lan(self):
+        g = mat_nha.GioiHanLog()
+        t0 = datetime.datetime(2026, 12, 4, 10, 0)
+        self.assertTrue(g.loi("hỏng A", t0))
+        self.assertFalse(g.loi("hỏng A", t0 + GIAY_10))
+        self.assertFalse(g.loi("hỏng A", t0 + datetime.timedelta(minutes=59)))
+        self.assertTrue(g.loi("hỏng A", t0 + datetime.timedelta(hours=1)))
+        self.assertFalse(g.loi("hỏng A", t0 + datetime.timedelta(hours=1, seconds=10)))
+
+    def test_loi_khac_thi_ghi_ngay(self):
+        g = mat_nha.GioiHanLog()
+        t0 = datetime.datetime(2026, 12, 4, 10, 0)
+        self.assertTrue(g.loi("hỏng A", t0))
+        self.assertTrue(g.loi("hỏng B", t0 + GIAY_10))
+        self.assertTrue(g.loi("hỏng A", t0 + 2 * GIAY_10))
+
+    def test_hoi_phuc_ghi_mot_lan(self):
+        g = mat_nha.GioiHanLog()
+        t0 = datetime.datetime(2026, 12, 4, 10, 0)
+        self.assertFalse(g.on())
+        g.loi("hỏng A", t0)
+        g.loi("hỏng A", t0 + GIAY_10)
+        self.assertTrue(g.on())
+        self.assertFalse(g.on())
+        self.assertTrue(g.loi("hỏng A", t0 + 2 * GIAY_10))  # hỏng lại sau khi đã chạy lại thì ghi ngay
+
+
 class TestNhatKy(unittest.TestCase):
     def test_ghi_log_vao_tep(self):
         import tempfile
