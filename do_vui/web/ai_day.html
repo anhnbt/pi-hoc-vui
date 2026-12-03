@@ -105,7 +105,11 @@ async function tra_loi(ma) {
 // Từ tay cầm điện thoại: "be:ai_day" là chơi lại từ đầu, "be:ai_<mã>" là bé chạm ảnh người đó
 let hoat_dong = Date.now();
 new EventSource("/phim").onmessage = e => {
-  if (e.data === "man_cho") return;
+  if (e.data === "man_cho") {  // màn chờ không kéo trang của em đi, trừ khi đã hết giờ chơi hoặc giờ ngủ
+    fetch("/man-cho/trang-thai").then(r => r.json())
+      .then(t => { if (t && t.khoa_tro) location = "/man_cho.html"; }).catch(() => {});
+    return;
+  }
   hoat_dong = Date.now();
   if (e.data === "be:ai_day") chay(bat_dau);
   else if (e.data.startsWith("be:ai_")) chay(() => tra_loi(e.data.slice(6)));
@@ -120,6 +124,17 @@ setInterval(() => {
   if (Date.now() - hoat_dong < 60000) return;
   fetch("/man-cho/trang-thai").then(r => r.json()).then(t => { if (t.che_do !== "do_vui") location = "/man_cho.html"; }).catch(() => {});
 }, 5000);
+
+// Nhịp giờ chơi: 30 giây một lần khi bé vừa chạm trong 60 giây qua. Máy chủ trả "khoa" thì sang màn chờ
+setInterval(() => {
+  if (Date.now() - hoat_dong >= 60000) return;
+  fetch("/choi?tro=be", { method: "POST" }).then(r => r.json())
+    .then(t => { if (t && t.khoa != null) location = "/man_cho.html"; }).catch(() => {});
+}, 30000);
+
+// Mở trang lúc đang hết giờ chơi hoặc giờ ngủ thì về màn chờ ngay
+fetch("/man-cho/trang-thai").then(r => r.json())
+  .then(t => { if (t && t.khoa_tro) location = "/man_cho.html"; }).catch(() => {});
 
 if (AI) chay(bat_dau);
 </script>

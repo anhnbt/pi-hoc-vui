@@ -95,7 +95,14 @@ def _trang_thai_thuong(bay_gio, nghi_hoc, co_gia_su):
 
 
 def trang_thai(bay_gio, nghi_hoc, co_gia_su, khoa=None):
-    """khoa: None, "di_ngu" hoặc "het_gio" (từ gio_choi.trang_thai_khoa). None thì như cũ."""
+    """khoa: None, "di_ngu" hoặc "het_gio" (từ gio_choi.trang_thai_khoa). None thì như cũ.
+    Kết quả có thêm "khoa_tro": hết giờ chơi hoặc giờ ngủ thì khoá mọi trò (cả trò của em)."""
+    kq = _trang_thai(bay_gio, nghi_hoc, co_gia_su, khoa)
+    kq["khoa_tro"] = khoa in ("het_gio", "di_ngu")
+    return kq
+
+
+def _trang_thai(bay_gio, nghi_hoc, co_gia_su, khoa):
     kq = _trang_thai_thuong(bay_gio, nghi_hoc, co_gia_su)
     if khoa is None:
         return kq

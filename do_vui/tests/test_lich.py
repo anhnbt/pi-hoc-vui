@@ -131,6 +131,18 @@ class TestLich(unittest.TestCase):
         self.assertEqual(t["che_do"], "den")
         self.assertIs(t["khoa_do_vui"], True)
 
+    def test_khoa_tro_khi_het_gio_hoac_di_ngu_o_moi_che_do(self):
+        for g, p in [(6, 40), (7, 5), (15, 0), (18, 5), (19, 0), (22, 0), (23, 30), (3, 0)]:
+            for khoa in ("het_gio", "di_ngu"):
+                self.assertIs(tt(g, p, khoa=khoa)["khoa_tro"], True, (g, p, khoa))
+
+    def test_khong_khoa_tro_khi_khong_khoa(self):
+        for g, p in [(6, 40), (7, 5), (15, 0), (22, 0), (3, 0)]:
+            self.assertIs(tt(g, p)["khoa_tro"], False, (g, p))
+        # 7:05 khoá Đố vui buổi sáng nhưng không khoá trò của em
+        t = tt(7, 5)
+        self.assertEqual((t["khoa_do_vui"], t["khoa_tro"]), (True, False))
+
     def test_khong_khoa_nhu_cu(self):
         for g, p in [(6, 52), (7, 20), (15, 0), (18, 5), (19, 0), (21, 0), (22, 0), (3, 0)]:
             self.assertEqual(tt(g, p, khoa=None), lich.trang_thai(datetime(*T2, g, p), False, None))

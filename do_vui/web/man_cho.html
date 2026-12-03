@@ -71,12 +71,13 @@ const tham_so = new URLSearchParams(location.search);
 const gio_thu = tham_so.get("gio");
 // Bố mẹ bấm "Xem đồng hồ" (?giu): giữ đồng hồ 10 phút, kể cả giờ Đố vui hay giờ ngủ; sau đó như bình thường
 const giu_den = tham_so.has("giu") ? Date.now() + 600000 : 0;
-let khoa = false, con_phut = null;
+let khoa = false, khoa_tro = false, con_phut = null;
 
 const $ = id => document.getElementById(id);
 
 function ve(t) {
   khoa = t.khoa_do_vui;
+  khoa_tro = !!t.khoa_tro;  // hết giờ chơi hoặc giờ ngủ: khoá cả trò của em
   const giu = Date.now() < giu_den;
   if (t.che_do === "do_vui" && !giu) { location = "/"; return; }  // bố mẹ bấm "Xem đồng hồ" thì ở lại
   // Giờ ngủ là màn đen trống; nhưng bố mẹ bấm "Xem đồng hồ" (?giu) thì hiện đồng hồ trên nền tối
@@ -159,11 +160,12 @@ function hoi() {
 hoi();
 setInterval(hoi, 5000);
 
-// Đang khoá Đố vui thì chỉ nhận nút Bé tập nói và Camera; không khoá thì phím nào cũng về trò chơi
+// Đang khoá Đố vui thì chỉ nhận nút Bé tập nói và Camera; không khoá thì phím nào cũng về trò chơi.
+// Hết giờ chơi hoặc giờ ngủ (khoa_tro) thì bỏ qua cả nút Bé tập nói.
 addEventListener("keydown", e => { e.preventDefault(); if (!khoa) location = "/"; });
 new EventSource("/phim").onmessage = e => {
   if (e.data === "man_cho" || e.data === "dong_ho") hoi();
-  else if (e.data.startsWith("be:")) location = "/be_tv.html#" + e.data.slice(3);
+  else if (e.data.startsWith("be:")) { if (!khoa_tro) location = "/be_tv.html#" + e.data.slice(3); }
   else if (e.data === "camera") location = "/camera.html";
   else if (!khoa) location = "/";
 };

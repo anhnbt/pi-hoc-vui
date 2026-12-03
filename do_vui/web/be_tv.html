@@ -89,9 +89,9 @@ setInterval(() => {
 
 // Phím từ điện thoại: hình của bé thì hiện ngay; nút Camera thì sang camera; phím của trò Đố vui thì quay về trò đó
 new EventSource("/phim").onmessage = e => {
-  if (e.data === "man_cho") {  // màn chờ không kéo trang của em đi, trừ khi đã hết giờ chơi
+  if (e.data === "man_cho") {  // màn chờ không kéo trang của em đi, trừ khi đã hết giờ chơi hoặc giờ ngủ
     fetch("/man-cho/trang-thai").then(r => r.json())
-      .then(t => { if (t && t.khoa_do_vui) location = "/man_cho.html"; }).catch(() => {});
+      .then(t => { if (t && t.khoa_tro) location = "/man_cho.html"; }).catch(() => {});
     return;
   }
   hoat_dong = Date.now();
@@ -107,6 +107,9 @@ setInterval(() => {
   fetch("/choi?tro=be", { method: "POST" }).then(r => r.json())
     .then(t => { if (t && t.khoa != null) location = "/man_cho.html"; }).catch(() => {});
 }, 30000);
+// Mở trang lúc đang hết giờ chơi hoặc giờ ngủ thì về màn chờ ngay
+fetch("/man-cho/trang-thai").then(r => r.json())
+  .then(t => { if (t && t.khoa_tro) location = "/man_cho.html"; }).catch(() => {});
 fetch("/dia-chi").then(r => r.text()).then(t => {
   document.getElementById("dia-chi").textContent = t.replace("/tay-cam", "/be");
 });
