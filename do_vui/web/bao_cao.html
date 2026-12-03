@@ -89,8 +89,12 @@ var LAN = [
   { ten: "Không biết (mất tín hiệu)", mau: "var(--khong)", loai: ["khong_biet"] }
 ];
 var TEN_LOAI = { hoc: "Học", hoc_co: "Học với cô", choi: "Chơi", ngu: "Ngủ", bo_ngoi: "Bố ngồi bàn", khong_biet: "Không biết" };
-var TEN_SU_KIEN = { khoa: "Khoá trò chơi", sap_het: "Sắp hết giờ chơi", them: "Bố mẹ cho thêm giờ", mo_khoa: "Bố mẹ mở khoá",
-  ngu: "Con đi ngủ", day: "Con dậy", nhac: "Loa nhắc" };
+// Tên sự kiện: theo loại, hoặc theo "loại chi_tiết" (câu nhắc, kiểu khoá). Mã lạ thì hiện nguyên.
+var TEN_SU_KIEN = { sap_het: "Báo sắp hết giờ chơi", them: "Cho thêm giờ", mo_khoa: "Mở khoá hôm nay",
+  ngu: "Con đi ngủ", day: "Con dậy",
+  "nhac DUNG_DAY": "Nhắc bố đứng dậy", "nhac UONG_NUOC": "Nhắc uống nước", "nhac NHAC_NGU": "Nhắc con đi ngủ",
+  "nhac SAP_HET": "Báo sắp hết giờ chơi", "nhac HET_GIO": "Báo hết giờ chơi",
+  "khoa het_gio": "Khoá: hết giờ chơi", "khoa di_ngu": "Khoá: giờ ngủ" };
 var THU = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 
 function hai(n) { return (n < 10 ? "0" : "") + n; }
@@ -115,7 +119,7 @@ function ve_dong_thoi_gian(doan) {
       if (b <= a) b = 1440;  // kết thúc đúng 6:30 hôm sau (hoặc qua nửa đêm tới hết ngày)
       var mau = d.loai === "hoc_co" ? "var(--hoc-co)" : lan.mau;
       thanh += '<i style="left:' + (100 * a / 1440) + "%;width:" + (100 * (b - a) / 1440) + "%;background:" + mau +
-        '" title="' + d.tu + "-" + d.den + '"></i>';
+        '" title="' + thoat(d.tu + "-" + d.den) + '"></i>';
     });
     html += '<div class="lan"><b><span class="dot" style="background:' + lan.mau + '"></span>' + lan.ten +
       '</b><div class="truc">' + thanh + "</div></div>";
@@ -133,14 +137,20 @@ function ve_tong(t, ngu_tb) {
   return h;
 }
 
-function thoat(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+function thoat(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function ten_su_kien(s) {
+  return TEN_SU_KIEN[s.loai + " " + s.chi_tiet] || TEN_SU_KIEN[s.loai] ||
+    s.loai + (s.chi_tiet ? " · " + s.chi_tiet : "");
+}
 
 function ve_su_kien(ds) {
   if (!ds.length) { $("su-kien").innerHTML = '<li class="nho">Hôm đó chưa có sự kiện nào</li>'; return; }
   $("su-kien").innerHTML = ds.map(function (s) {
-    var chu = TEN_SU_KIEN[s.loai] || s.loai;
-    var ct = s.chi_tiet && !/^bo_me/.test(s.chi_tiet) ? " · " + s.chi_tiet : "";
-    return "<li><time>" + s.gio + "</time><span>" + thoat(chu + ct) + "</span></li>";
+    return "<li><time>" + thoat(s.gio) + "</time><span>" + thoat(ten_su_kien(s)) + "</span></li>";
   }).join("");
 }
 
