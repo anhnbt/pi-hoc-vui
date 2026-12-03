@@ -97,7 +97,10 @@ def _trang_thai_thuong(bay_gio, nghi_hoc, co_gia_su):
 def trang_thai(bay_gio, nghi_hoc, co_gia_su, khoa=None):
     """khoa: None, "di_ngu" hoặc "het_gio" (từ gio_choi.trang_thai_khoa). None thì như cũ."""
     kq = _trang_thai_thuong(bay_gio, nghi_hoc, co_gia_su)
-    if khoa is None or kq["che_do"] in ("den", "ngu_ngon"):
+    if khoa is None:
+        return kq
+    if kq["che_do"] in ("den", "ngu_ngon"):
+        kq["khoa_do_vui"] = True  # giữ khoá để phím không mở lại Đố vui lúc 22:00-6:30
         return kq
     if khoa == "di_ngu":
         return _ket_qua("di_ngu", "🌙", "Đi ngủ thôi", MAU[0], kq["gio"], khoa_do_vui=True)

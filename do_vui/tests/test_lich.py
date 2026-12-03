@@ -121,6 +121,16 @@ class TestLich(unittest.TestCase):
         self.assertEqual(tt(22, 5, khoa="di_ngu")["che_do"], "den")
         self.assertEqual(tt(5, 0, khoa="di_ngu")["che_do"], "den")
 
+    def test_di_ngu_giu_khoa_luc_22g(self):
+        t = tt(22, 1, khoa="di_ngu")
+        self.assertEqual(t["che_do"], "ngu_ngon")
+        self.assertIs(t["khoa_do_vui"], True)
+
+    def test_di_ngu_giu_khoa_luc_den(self):
+        t = tt(23, 30, khoa="di_ngu")
+        self.assertEqual(t["che_do"], "den")
+        self.assertIs(t["khoa_do_vui"], True)
+
     def test_khong_khoa_nhu_cu(self):
         for g, p in [(6, 52), (7, 20), (15, 0), (18, 5), (19, 0), (21, 0), (22, 0), (3, 0)]:
             self.assertEqual(tt(g, p, khoa=None), lich.trang_thai(datetime(*T2, g, p), False, None))
