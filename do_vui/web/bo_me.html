@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bố mẹ</title>
+<style>
+  :root { --nen: #1b2a4a; --the: #34466e; --chu: #ffffff; --phu: #b9c6e4; --nhan: #f5b400; --do: #ff8a8a; --xanh: #7fe0a8; }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--nen); color: var(--chu); font-family: system-ui, "Noto Sans", sans-serif; }
+  body { display: flex; flex-direction: column; gap: 14px; padding: 16px; max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 15px; color: var(--phu); font-weight: 600; }
+  section { display: none; flex-direction: column; gap: 14px; }
+  section.hien { display: flex; }
+  .the { background: var(--the); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  #tt-choi { font-size: 22px; font-weight: 700; text-align: center; }
+  #tt-khoa { text-align: center; font-size: 16px; color: var(--phu); }
+  #tt-khoa.dang-khoa { color: var(--do); }
+  #tt-khoa.dang-mo { color: var(--xanh); }
+  .thanh { height: 12px; border-radius: 6px; background: #1b2a4a; overflow: hidden; }
+  .thanh i { display: block; height: 100%; width: 0; background: var(--nhan); }
+  .luoi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button, .nut { min-height: 56px; padding: 8px; border: none; border-radius: 14px; background: var(--the); color: var(--chu);
+    font: inherit; font-size: 16px; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+  button:active, .nut:active { filter: brightness(1.2); }
+  button:disabled { opacity: .5; }
+  .chinh { background: var(--nhan); color: #2b2100; font-weight: 700; }
+  .the .luoi button { background: #4a5f8f; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; }
+  label span { flex: 1; }
+  input { width: 110px; height: 48px; border-radius: 12px; border: none; padding: 0 10px; font: inherit; font-size: 18px; text-align: center; }
+  input[type=time] { width: 140px; padding: 0 6px; font-size: 17px; }
+  input.pin { width: 100%; letter-spacing: 12px; font-size: 26px; }
+  #thong-bao { min-height: 1.3em; text-align: center; color: var(--phu); }
+  a.lien-ket { text-align: center; color: var(--phu); font-size: 14px; }
+  p.ghi-chu { color: var(--phu); font-size: 14px; }
+</style>
+</head>
+<body>
+  <h1>👨‍👩‍👦 Bố mẹ</h1>
+
+  <section id="dat-pin">
+    <div class="the">
+      <h2>Đặt mã PIN 4 số</h2>
+      <p class="ghi-chu">Mã này để bố mẹ mở các nút bên dưới. Con không cần nhớ mã.</p>
+      <input class="pin" id="pin-moi" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+      <button class="chinh" id="nut-dat-pin">Đặt mã PIN 4 số</button>
+    </div>
+  </section>
+
+  <section id="hoi-pin">
+    <div class="the">
+      <h2>Nhập mã PIN</h2>
+      <input class="pin" id="pin-nhap" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+      <button class="chinh" id="nut-vao">Vào</button>
+    </div>
+  </section>
+
+  <section id="chinh">
+    <div class="the">
+      <p id="tt-choi">…</p>
+      <div class="thanh"><i id="thanh"></i></div>
+      <p id="tt-khoa"></p>
+    </div>
+
+    <div class="luoi">
+      <button class="chinh" id="nut-them">Cho thêm 15 phút</button>
+      <button class="chinh" id="nut-mo-khoa">Mở khoá hôm nay</button>
+      <button id="nut-ngu">😴 Con đi ngủ</button>
+      <button id="nut-day">☀️ Con dậy</button>
+    </div>
+
+    <h2>Cài đặt</h2>
+    <div class="the" id="cai-dat">
+      <label><span>Chơi TV ngày thường (phút)</span><input type="number" inputmode="numeric" min="0" max="1440" data-khoa="choi_ngay_thuong"></label>
+      <label><span>Chơi TV cuối tuần (phút)</span><input type="number" inputmode="numeric" min="0" max="1440" data-khoa="choi_cuoi_tuan"></label>
+      <label><span>Giờ đi ngủ</span><input type="time" data-khoa="gio_ngu"></label>
+      <label><span>Giờ dậy</span><input type="time" data-khoa="gio_day"></label>
+      <label><span>Nhắc đứng dậy sau (phút)</span><input type="number" inputmode="numeric" min="0" max="1440" data-khoa="dung_day_sau"></label>
+      <label><span>Rời ghế bao lâu thì đếm lại (phút)</span><input type="number" inputmode="numeric" min="0" max="1440" data-khoa="roi_ghe"></label>
+      <label><span>Chu kỳ đếm (giây)</span><input type="number" inputmode="numeric" min="0" max="1440" data-khoa="chu_ky"></label>
+      <button class="chinh" id="nut-luu">Lưu cài đặt</button>
+    </div>
+
+    <a class="nut" href="/bao-cao-trang">📊 Báo cáo ngày, tuần</a>
+    <a class="nut" href="/chia-vung">📐 Chia vùng bàn trong camera</a>
+  </section>
+
+  <p id="thong-bao"></p>
+  <a class="lien-ket" href="/tay-cam">← Về tay cầm Đố vui</a>
+
+<script>
+// Viết theo kiểu Safari cũ đọc được: không dùng ?. hay ??
+var KHOA_PIN = "ma_pin_bo_me";
+var pin = "";
+var thong_bao = document.getElementById("thong-bao");
+function $(id) { return document.getElementById(id); }
+
+function doc_pin() { try { return localStorage.getItem(KHOA_PIN) || ""; } catch (e) { return ""; } }
+function luu_pin(p) { try { localStorage.setItem(KHOA_PIN, p); } catch (e) {} }
+function xoa_pin() { try { localStorage.removeItem(KHOA_PIN); } catch (e) {} }
+
+function hien(ten) {
+  ["dat-pin", "hoi-pin", "chinh"].forEach(function (id) { $(id).classList.toggle("hien", id === ten); });
+}
+function bao(chu) { thong_bao.textContent = chu; }
+
+// Gọi API; 403 thì xoá PIN đã lưu và hỏi lại
+function goi(duong, tuy_chon) {
+  tuy_chon = tuy_chon || {};
+  tuy_chon.headers = tuy_chon.headers || {};
+  tuy_chon.headers["X-Ma-Pin"] = pin;
+  return fetch(duong, tuy_chon).then(function (r) {
+    if (r.status === 403) { xoa_pin(); pin = ""; hien("hoi-pin"); bao("Mã PIN chưa đúng, nhập lại nhé"); throw new Error("pin"); }
+    if (!r.ok) return r.text().then(function (t) { throw new Error(t || ("Lỗi " + r.status)); });
+    return r.json();
+  });
+}
+
+function loi_chung(e) { if (e.message !== "pin") bao("❌ " + e.message); }
+
+var TEN_KHOA = { het_gio: "🔒 Đang khoá: hết giờ chơi", di_ngu: "🔒 Đang khoá: giờ đi ngủ" };
+function ve_trang_thai(t) {
+  $("tt-choi").textContent = "Đã chơi " + t.da_choi_phut + "/" + t.gioi_han_phut + " phút";
+  $("thanh").style.width = Math.min(100, t.gioi_han_phut ? 100 * t.da_choi_phut / t.gioi_han_phut : 100) + "%";
+  var o = $("tt-khoa");
+  o.className = t.khoa ? "dang-khoa" : "dang-mo";
+  o.textContent = t.khoa ? (TEN_KHOA[t.khoa] || "🔒 Đang khoá") : "🔓 Đang mở, còn " + t.con_phut + " phút";
+}
+
+function tai_trang_thai() {
+  return fetch("/con/trang-thai").then(function (r) { return r.json(); }).then(ve_trang_thai);
+}
+
+function dien_cai_dat(c) {
+  document.querySelectorAll("#cai-dat input").forEach(function (o) { o.value = c[o.dataset.khoa]; });
+}
+
+function vao_chinh() {
+  hien("chinh");
+  bao("");
+  tai_trang_thai().catch(function () { bao("❌ Không kết nối được với Pi"); });
+  goi("/cai-dat").then(dien_cai_dat).catch(loi_chung);
+}
+
+// Mở trang: chưa có PIN trên Pi thì cho đặt; có rồi thì thử mã đã lưu
+function khoi_dau() {
+  fetch("/con/trang-thai").then(function (r) { return r.json(); }).then(function (t) {
+    if (!t.co_pin) { hien("dat-pin"); return; }
+    pin = doc_pin();
+    if (!pin) { hien("hoi-pin"); return; }
+    goi("/cai-dat").then(function (c) { vao_chinh_voi(c); }).catch(function (e) { if (e.message !== "pin") bao("❌ " + e.message); });
+  }).catch(function () { bao("❌ Không kết nối được với Pi"); });
+}
+function vao_chinh_voi(c) { hien("chinh"); dien_cai_dat(c); ve_trang_thai_tu_may(); }
+function ve_trang_thai_tu_may() { tai_trang_thai().catch(function () { bao("❌ Không kết nối được với Pi"); }); }
+
+$("nut-dat-pin").addEventListener("click", function () {
+  var p = $("pin-moi").value;
+  if (!/^\d{4}$/.test(p)) { bao("PIN phải đúng 4 chữ số"); return; }
+  fetch("/con/dat-pin?pin=" + p, { method: "POST" }).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { throw new Error(t); });
+    pin = p; luu_pin(p); $("pin-moi").value = ""; vao_chinh();
+  }).catch(function (e) { bao("❌ " + e.message); });
+});
+
+$("nut-vao").addEventListener("click", function () {
+  var p = $("pin-nhap").value;
+  if (!/^\d{4}$/.test(p)) { bao("PIN phải đúng 4 chữ số"); return; }
+  pin = p;
+  goi("/cai-dat").then(function (c) { luu_pin(p); $("pin-nhap").value = ""; vao_chinh_voi(c); bao(""); }).catch(loi_chung);
+});
+
+function bam_nut(id, duong, loi_xong) {
+  $(id).addEventListener("click", function () {
+    var nut = $(id);
+    nut.disabled = true;
+    goi(duong, { method: "POST" }).then(function (t) { ve_trang_thai(t); bao(loi_xong); })
+      .catch(loi_chung).then(function () { nut.disabled = false; });
+  });
+}
+bam_nut("nut-them", "/con/them", "✅ Đã cho thêm 15 phút");
+bam_nut("nut-mo-khoa", "/con/mo-khoa", "✅ Đã mở khoá hôm nay");
+bam_nut("nut-ngu", "/con/ngu", "✅ Đã ghi: con đi ngủ");
+bam_nut("nut-day", "/con/day", "✅ Đã ghi: con dậy");
+
+$("nut-luu").addEventListener("click", function () {
+  var du_lieu = {};
+  var sai = false;
+  document.querySelectorAll("#cai-dat input").forEach(function (o) {
+    var k = o.dataset.khoa;
+    if (o.type === "number") {
+      if (o.value === "") { sai = true; return; }
+      du_lieu[k] = parseInt(o.value, 10);
+    } else {
+      if (!o.value) { sai = true; return; }
+      du_lieu[k] = o.value;
+    }
+  });
+  if (sai) { bao("Điền đủ các ô nhé"); return; }
+  var nut = $("nut-luu");
+  nut.disabled = true;
+  goi("/cai-dat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(du_lieu) })
+    .then(function (c) { dien_cai_dat(c); ve_trang_thai_tu_may(); bao("✅ Đã lưu cài đặt"); })
+    .catch(loi_chung).then(function () { nut.disabled = false; });
+});
+
+khoi_dau();
+setInterval(function () { if ($("chinh").classList.contains("hien")) ve_trang_thai_tu_may(); }, 30000);
+</script>
+</body>
+</html>

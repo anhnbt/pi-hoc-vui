@@ -243,7 +243,7 @@ class TestMayChuCon(CoThuMucTam):
         self.assertEqual(self.goi("GET", "/bao-cao?kieu=thang", pin="1234")[0], 400)
 
     def test_trang_html(self):
-        for duong, tep in (("/con", "/con.html"), ("/bao-cao-trang", "/bao_cao.html"),
+        for duong, tep in (("/con", "/bo_me.html"), ("/bao-cao-trang", "/bao_cao.html"),
                            ("/chia-vung", "/chia_vung.html")):
             with mock.patch.object(http.server.SimpleHTTPRequestHandler, "do_GET",
                                    lambda xu_ly: xu_ly.tra_loi_chu(200, xu_ly.path)):

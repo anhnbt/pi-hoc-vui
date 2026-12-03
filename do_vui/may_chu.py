@@ -37,7 +37,7 @@ _mo_mat_nha = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # kh
 
 TRO_HOP_LE = {"do_vui", "be"}  # trò gửi nhịp giờ chơi lên /choi
 THEM_PHUT = 15                  # nút "cho thêm" của bố mẹ
-TRANG_CON = {"/con": "/con.html", "/bao-cao-trang": "/bao_cao.html", "/chia-vung": "/chia_vung.html"}
+TRANG_CON = {"/con": "/bo_me.html", "/bao-cao-trang": "/bao_cao.html", "/chia-vung": "/chia_vung.html"}
 
 # Báo khi em bé khóc: đo độ to micro webcam mỗi nửa giây (chỉ đo, không ghi âm lại).
 # Mặc định TẮT: webcam đặt chỗ người lớn nói chuyện, tiếng nói đo được -13 đến -33 dBFS nên độ to

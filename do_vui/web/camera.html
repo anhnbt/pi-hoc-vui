@@ -30,7 +30,7 @@ function mo() {
 }
 // Camera mất mạng hoặc khởi động lại: báo lên màn hình rồi tự thử lại
 hinh.onerror = () => {
-  loi.textContent = "Không xem được camera, đang thử lại…";
+  loi.textContent = "Camera chưa sẵn sàng";
   loi.style.display = "flex";
   setTimeout(mo, 5000);
 };

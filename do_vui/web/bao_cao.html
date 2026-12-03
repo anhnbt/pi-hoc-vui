@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo ngày, tuần</title>
+<style>
+  :root { --nen: #1b2a4a; --the: #34466e; --chu: #ffffff; --phu: #b9c6e4; --nhan: #f5b400;
+    --hoc: #4cc38a; --hoc-co: #2f9e6e; --choi: #f5b400; --ngu: #7a8cff; --bo: #f08a5d; --khong: #8a8f9c; }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--nen); color: var(--chu); font-family: system-ui, "Noto Sans", sans-serif; }
+  body { display: flex; flex-direction: column; gap: 14px; padding: 16px; max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 15px; color: var(--phu); font-weight: 600; }
+  .the { background: var(--the); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .chon-ngay { display: flex; gap: 8px; }
+  .chon-ngay input { flex: 1; min-width: 0; height: 52px; border-radius: 12px; border: none; padding: 0 10px; font: inherit; font-size: 18px; }
+  button { min-height: 52px; padding: 0 14px; border: none; border-radius: 12px; background: var(--nhan); color: #2b2100;
+    font: inherit; font-size: 20px; font-weight: 700; }
+  button:active { filter: brightness(1.2); }
+  #tieu-de { font-size: 18px; font-weight: 700; }
+  .lan { display: flex; flex-direction: column; gap: 3px; }
+  .lan b { font-size: 13px; font-weight: 600; color: var(--phu); }
+  .truc { position: relative; height: 22px; background: #1b2a4a; border-radius: 6px; overflow: hidden; }
+  .truc i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 3px; }
+  .moc { display: flex; justify-content: space-between; font-size: 11px; color: var(--phu); }
+  .tong { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tong div { background: #1b2a4a; border-radius: 10px; padding: 8px 10px; font-size: 14px; color: var(--phu); }
+  .tong strong { display: block; font-size: 20px; color: var(--chu); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 6px; }
+  ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+  ul li { display: flex; gap: 10px; }
+  ul li time { color: var(--phu); min-width: 46px; }
+  #thong-bao { text-align: center; color: var(--phu); min-height: 1.3em; }
+  .nho { font-size: 13px; color: var(--phu); }
+  a { text-align: center; color: var(--phu); font-size: 14px; }
+</style>
+</head>
+<body>
+  <h1>📊 Báo cáo</h1>
+  <div class="chon-ngay">
+    <button id="truoc" aria-label="Hôm trước">◀</button>
+    <input type="date" id="ngay">
+    <button id="sau" aria-label="Hôm sau">▶</button>
+  </div>
+  <p id="thong-bao"></p>
+
+  <div id="noi-dung" style="display:none; flex-direction:column; gap:14px">
+    <div class="the">
+      <p id="tieu-de"></p>
+      <div id="dong-thoi-gian"></div>
+      <div class="moc"><span>6:30</span><span>12:00</span><span>18:00</span><span>0:00</span><span>6:30</span></div>
+    </div>
+
+    <h2>Tổng trong ngày</h2>
+    <div class="the"><div class="tong" id="tong-ngay"></div><p class="nho" id="do-vui"></p></div>
+
+    <h2>Tuần này (7 ngày tới hôm đó)</h2>
+    <div class="the"><div class="tong" id="tong-tuan"></div></div>
+
+    <h2>Sự kiện</h2>
+    <div class="the"><ul id="su-kien"></ul></div>
+  </div>
+
+  <a href="/con">← Về trang Bố mẹ</a>
+<script>
+// Viết theo kiểu Safari cũ đọc được: không dùng ?. hay ??
+var KHOA_PIN = "ma_pin_bo_me";
+var pin = "";
+function $(id) { return document.getElementById(id); }
+function doc_pin() { try { return localStorage.getItem(KHOA_PIN) || ""; } catch (e) { return ""; } }
+function luu_pin(p) { try { localStorage.setItem(KHOA_PIN, p); } catch (e) {} }
+function xoa_pin() { try { localStorage.removeItem(KHOA_PIN); } catch (e) {} }
+
+function goi(duong) {
+  return fetch(duong, { headers: { "X-Ma-Pin": pin } }).then(function (r) {
+    if (r.status === 403) { xoa_pin(); pin = ""; throw new Error("pin"); }
+    if (!r.ok) return r.text().then(function (t) { throw new Error(t || ("Lỗi " + r.status)); });
+    return r.json();
+  });
+}
+
+// Mỗi làn: tên, màu, các loại đoạn vẽ vào làn đó
+var LAN = [
+  { ten: "Con học", mau: "var(--hoc)", loai: ["hoc", "hoc_co"] },
+  { ten: "Con chơi", mau: "var(--choi)", loai: ["choi"] },
+  { ten: "Con ngủ", mau: "var(--ngu)", loai: ["ngu"] },
+  { ten: "Bố ngồi bàn", mau: "var(--bo)", loai: ["bo_ngoi"] },
+  { ten: "Không biết (mất tín hiệu)", mau: "var(--khong)", loai: ["khong_biet"] }
+];
+var TEN_LOAI = { hoc: "Học", hoc_co: "Học với cô", choi: "Chơi", ngu: "Ngủ", bo_ngoi: "Bố ngồi bàn", khong_biet: "Không biết" };
+var TEN_SU_KIEN = { khoa: "Khoá trò chơi", sap_het: "Sắp hết giờ chơi", them: "Bố mẹ cho thêm giờ", mo_khoa: "Bố mẹ mở khoá",
+  ngu: "Con đi ngủ", day: "Con dậy", nhac: "Loa nhắc" };
+var THU = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+
+function hai(n) { return (n < 10 ? "0" : "") + n; }
+function ngay_iso(d) { return d.getFullYear() + "-" + hai(d.getMonth() + 1) + "-" + hai(d.getDate()); }
+function tu_iso(s) { var p = s.split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+// Ngày báo cáo chạy từ 6:30 đến 6:30 hôm sau, nên trước 6:30 thì "hôm nay" vẫn là hôm qua
+function hom_nay() {
+  var d = new Date();
+  if (d.getHours() * 60 + d.getMinutes() < 390) d.setDate(d.getDate() - 1);
+  return ngay_iso(d);
+}
+function gio_phut(p) { p = Math.round(p); return p >= 60 ? Math.floor(p / 60) + "g" + (p % 60 ? hai(p % 60) : "") : p + " phút"; }
+function phut_trong_ngay(hm) { var p = hm.split(":"); return ((Number(p[0]) * 60 + Number(p[1]) - 390) + 1440) % 1440; }
+
+function ve_dong_thoi_gian(doan) {
+  var html = "";
+  LAN.forEach(function (lan) {
+    var thanh = "";
+    doan.forEach(function (d) {
+      if (lan.loai.indexOf(d.loai) < 0) return;
+      var a = phut_trong_ngay(d.tu), b = phut_trong_ngay(d.den);
+      if (b <= a) b = 1440;  // kết thúc đúng 6:30 hôm sau (hoặc qua nửa đêm tới hết ngày)
+      var mau = d.loai === "hoc_co" ? "var(--hoc-co)" : lan.mau;
+      thanh += '<i style="left:' + (100 * a / 1440) + "%;width:" + (100 * (b - a) / 1440) + "%;background:" + mau +
+        '" title="' + d.tu + "-" + d.den + '"></i>';
+    });
+    html += '<div class="lan"><b><span class="dot" style="background:' + lan.mau + '"></span>' + lan.ten +
+      '</b><div class="truc">' + thanh + "</div></div>";
+  });
+  $("dong-thoi-gian").innerHTML = html;
+}
+
+function o_tong(nhan, so) { return "<div>" + nhan + "<strong>" + so + "</strong></div>"; }
+
+function ve_tong(t, ngu_tb) {
+  var h = o_tong("Học", gio_phut(t.hoc)) + o_tong("Chơi", gio_phut(t.choi)) +
+    o_tong(ngu_tb === undefined ? "Ngủ" : "Ngủ trung bình", (ngu_tb === undefined ? gio_phut(t.ngu) : (ngu_tb === null ? "chưa có" : gio_phut(ngu_tb)))) +
+    o_tong("Bố ngồi bàn", gio_phut(t.bo_ngoi));
+  if (t.khong_biet) h += o_tong("Không biết", gio_phut(t.khong_biet));
+  return h;
+}
+
+function thoat(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+function ve_su_kien(ds) {
+  if (!ds.length) { $("su-kien").innerHTML = '<li class="nho">Hôm đó chưa có sự kiện nào</li>'; return; }
+  $("su-kien").innerHTML = ds.map(function (s) {
+    var chu = TEN_SU_KIEN[s.loai] || s.loai;
+    var ct = s.chi_tiet && !/^bo_me/.test(s.chi_tiet) ? " · " + s.chi_tiet : "";
+    return "<li><time>" + s.gio + "</time><span>" + thoat(chu + ct) + "</span></li>";
+  }).join("");
+}
+
+function tai() {
+  var ngay = $("ngay").value;
+  if (!ngay) return;
+  $("thong-bao").textContent = "Đang tải…";
+  Promise.all([goi("/bao-cao?kieu=ngay&ngay=" + ngay), goi("/bao-cao?kieu=tuan&ngay=" + ngay)]).then(function (kq) {
+    var d = kq[0], tu = kq[1];
+    var dt = tu_iso(d.ngay);
+    $("tieu-de").textContent = THU[dt.getDay()] + " " + dt.getDate() + "/" + (dt.getMonth() + 1);
+    ve_dong_thoi_gian(d.doan);
+    $("tong-ngay").innerHTML = ve_tong(d.tong);
+    $("do-vui").textContent = d.tong.do_vui_tong ? "Đố vui: " + d.tong.do_vui_dung + "/" + d.tong.do_vui_tong + " câu đúng" : "";
+    $("tong-tuan").innerHTML = ve_tong(tu.tong, tu.ngu_tb_phut);
+    ve_su_kien(d.su_kien);
+    $("noi-dung").style.display = "flex";
+    $("thong-bao").textContent = "";
+  }).catch(function (e) {
+    $("noi-dung").style.display = "none";
+    if (e.message === "pin") { hoi_pin(); return; }
+    $("thong-bao").textContent = "❌ " + e.message;
+  });
+}
+
+function hoi_pin() {
+  var p = prompt("Nhập mã PIN 4 số của bố mẹ");
+  if (p === null) { $("thong-bao").textContent = "Cần mã PIN để xem báo cáo. Tải lại trang để nhập."; return; }
+  pin = p.trim();
+  luu_pin(pin);
+  tai();
+}
+
+$("ngay").value = hom_nay();
+$("ngay").addEventListener("change", tai);
+function doi_ngay(n) {
+  var d = tu_iso($("ngay").value || hom_nay());
+  d.setDate(d.getDate() + n);
+  $("ngay").value = ngay_iso(d);
+  tai();
+}
+$("truoc").addEventListener("click", function () { doi_ngay(-1); });
+$("sau").addEventListener("click", function () { doi_ngay(1); });
+
+pin = doc_pin();
+if (!pin) hoi_pin(); else tai();
+</script>
+</body>
+</html>
