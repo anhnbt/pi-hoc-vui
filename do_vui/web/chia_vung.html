@@ -48,6 +48,7 @@
     <button class="chinh" id="luu" disabled>Lưu</button>
   </div>
   <p id="thong-bao"></p>
+  <p class="ghi-chu" id="chua-chia" style="display:none; text-align:center">Chưa chia vùng — kéo hai khung vào đúng chỗ rồi bấm Lưu</p>
   <a class="lien-ket" href="/con">← Về trang Bố mẹ</a>
 <script>
 // Viết theo kiểu Safari cũ đọc được: không dùng ?. hay ??
@@ -59,7 +60,7 @@ function luu_pin(p) { try { localStorage.setItem(KHOA_PIN, p); } catch (e) {} }
 function xoa_pin() { try { localStorage.removeItem(KHOA_PIN); } catch (e) {} }
 function bao(chu) { $("thong-bao").textContent = chu; }
 
-// Máy chủ chưa có API đọc vùng hiện tại, nên mở trang là hai khung mặc định trái, phải: [x, y, rộng, cao] tỉ lệ 0-1
+// Mặc định (trái, phải) chỉ dùng khi máy chủ chưa lưu vùng nào: [x, y, rộng, cao] tỉ lệ 0-1
 var vung = { bo: [0.05, 0.2, 0.4, 0.6], con: [0.55, 0.2, 0.4, 0.6] };
 var TOI_THIEU = 0.08;
 var khung = $("khung");
@@ -110,11 +111,12 @@ function chup() {
   bao("");
   $("anh").src = "/mat/anh.jpg?t=" + Date.now();
 }
+var anh_ok = false, daco_vung = false;
 $("anh").onload = function () {
-  $("loi").style.display = "none"; khung.style.display = "block"; $("luu").disabled = false;
+  $("loi").style.display = "none"; khung.style.display = "block"; anh_ok = true; $("luu").disabled = !daco_vung;
 };
 $("anh").onerror = function () {
-  khung.style.display = "none"; $("loi").style.display = "block"; $("luu").disabled = true;
+  khung.style.display = "none"; $("loi").style.display = "block"; anh_ok = false; $("luu").disabled = true;
 };
 $("chup").addEventListener("click", chup);
 
@@ -139,7 +141,31 @@ function luu() {
 }
 $("luu").addEventListener("click", luu);
 
+function hoi_pin() {
+  var p = prompt("Nhập mã PIN 4 số của bố mẹ");
+  if (p === null) return false;
+  pin = p.trim();
+  return true;
+}
+
+// Lấy vùng đã lưu để không ghi đè bằng mặc định. Chưa lưu thì dùng mặc định và báo rõ
+function tai_vung() {
+  if (!pin && !hoi_pin()) { $("luu").disabled = true; bao("Cần mã PIN để xem vùng đã lưu"); return; }
+  fetch("/vung", { headers: { "X-Ma-Pin": pin } }).then(function (r) {
+    if (r.status === 403) { xoa_pin(); pin = ""; if (hoi_pin()) return tai_vung(); throw new Error("Cần mã PIN"); }
+    if (!r.ok) throw new Error("Lỗi " + r.status);
+    return r.json().then(function (v) {
+      luu_pin(pin);
+      if (v.bo && v.con) { vung = { bo: v.bo, con: v.con }; ve_vung(); }
+      else $("chua-chia").style.display = "block";
+      daco_vung = true;
+      $("luu").disabled = !anh_ok;
+    });
+  }).catch(function (e) { bao("❌ " + e.message); });
+}
+
 pin = doc_pin();
+tai_vung();
 chup();
 </script>
 </body>

@@ -558,9 +558,11 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
             return self.chuyen_tiep(DUONG_MAT_NHA[duong])
         if duong == "/con/trang-thai":
             return self.tra_json(trang_thai_con(datetime.datetime.now()))
-        if duong in ("/cai-dat", "/bao-cao"):
+        if duong in ("/cai-dat", "/bao-cao", "/vung"):
             if not self.dung_pin():
                 return
+            if duong == "/vung":
+                return self.tra_json(vung.doc(vung.TEP) or {"bo": None, "con": None})
             if duong == "/cai-dat":
                 return self.tra_json(an_pin(doc_cai()))
             return self.tra_bao_cao(urlparse(self.path).query)

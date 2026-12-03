@@ -231,6 +231,18 @@ class TestMayChuCon(CoThuMucTam):
         self.assertEqual(vung.doc(vung.TEP), v)
         self.assertEqual(self.goi("POST", "/vung", {"bo": [0, 0, 2, 1]}, pin="1234")[0], 400)
 
+    def test_get_vung_can_pin(self):
+        thiet_lap.dat_pin("1234", thiet_lap.TEP)
+        self.assertEqual(self.goi("GET", "/vung")[0], 403)
+        self.assertEqual(self.goi("GET", "/vung", pin="0000")[0], 403)
+
+    def test_get_vung_tra_vung_da_luu(self):
+        thiet_lap.dat_pin("1234", thiet_lap.TEP)
+        self.assertEqual(self.json("GET", "/vung", pin="1234"), {"bo": None, "con": None})
+        v = {"bo": [0, 0, 0.5, 1], "con": [0.5, 0, 0.5, 1]}
+        vung.ghi(v, vung.TEP)
+        self.assertEqual(self.json("GET", "/vung", pin="1234"), v)
+
     def test_bao_cao(self):
         thiet_lap.dat_pin("1234", thiet_lap.TEP)
         kq = self.json("GET", "/bao-cao?ngay=2026-11-02&kieu=ngay", pin="1234")
