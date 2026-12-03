@@ -15,6 +15,13 @@ class TestVung(unittest.TestCase):
     def test_nguoi_ngoai_vung_chi_vao_tong(self):
         self.assertEqual(vung.chia([(0.25, 0.1, 0.2, 0.2)], VUNG), {"bo": 0, "con": 0, "tong": 1})
 
+    def test_canh_duoi_lot_khoi_khung_van_dem(self):
+        # hộp chạm đáy khung: cạnh dưới 0.8 + 0.3 = 1.1, kẹp về 1.0 nên vẫn trong vùng bố
+        self.assertEqual(vung.chia([(0.75, 0.8, 0.3, 0.6)], VUNG), {"bo": 1, "con": 0, "tong": 1})
+        # x lọt khỏi mép phải cũng kẹp về 1.0
+        self.assertEqual(vung.chia([(1.05, 0.8, 0.3, 0.2)], VUNG), {"bo": 1, "con": 0, "tong": 1})
+        self.assertEqual(vung.chia([(-0.05, 0.6, 0.3, 0.2)], VUNG), {"bo": 0, "con": 1, "tong": 1})
+
     def test_chua_chia_vung(self):
         self.assertEqual(vung.chia([(0.2, 0.5, 0.1, 0.1), (0.7, 0.5, 0.1, 0.1)], None),
                          {"bo": 0, "con": 0, "tong": 2})

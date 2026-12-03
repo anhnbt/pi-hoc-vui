@@ -49,12 +49,16 @@ def _trong(diem, v):
     return v[0] <= x <= v[0] + v[2] and v[1] <= y <= v[1] + v[3]
 
 
+def _kep(x):
+    return min(max(x, 0.0), 1.0)
+
+
 def chia(hop, vung):
     kq = {"bo": 0, "con": 0, "tong": len(hop)}
     if vung is None:
         return kq
     for cx, cy, w, h in hop:
-        diem = (cx, cy + h / 2)
+        diem = (_kep(cx), _kep(cy + h / 2))  # hộp chạm mép khung có thể lọt ra ngoài [0, 1]
         if _trong(diem, vung["con"]):
             kq["con"] += 1
         elif _trong(diem, vung["bo"]):
