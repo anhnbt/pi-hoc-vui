@@ -1,4 +1,8 @@
-import os, random, subprocess, datetime, time
+import os, random, sys, datetime, time
+
+# Phát qua khoá loa chung của do_vui: không bao giờ đè lên câu nhắc của Mắt Nhà hay màn hình chờ
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "do_vui"))
+import loa
 
 os.environ["HF_HUB_OFFLINE"] = "1"  # model đã tải sẵn, không cần mạng
 from vieneu import Vieneu
@@ -44,7 +48,7 @@ for i, cau in enumerate(cac_cau):
 
 
 def phat(file):
-    subprocess.run(["aplay", "-q", file], check=True)
+    loa.phat(file, timeout=60)
 
 
 for file in cac_file[:4]:
