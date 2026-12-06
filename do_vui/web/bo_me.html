@@ -35,10 +35,13 @@
   #thong-bao { min-height: 1.3em; text-align: center; color: var(--phu); }
   a.lien-ket { text-align: center; color: var(--phu); font-size: 14px; }
   p.ghi-chu { color: var(--phu); font-size: 14px; }
+  #canh-bao-webcam { display: none; background: #5a2330; color: var(--do); border-radius: 14px; padding: 12px 14px; font-size: 15px; }
+  #canh-bao-webcam.hien { display: block; }
 </style>
 </head>
 <body>
   <h1>👨‍👩‍👦 Bố mẹ</h1>
+  <p id="canh-bao-webcam"></p>
 
   <section id="dat-pin">
     <div class="the">
@@ -153,6 +156,23 @@ function khoi_dau() {
     goi("/cai-dat").then(function (c) { vao_chinh_voi(c); }).catch(function (e) { if (e.message !== "pin") bao("❌ " + e.message); });
   }).catch(function () { bao("❌ Không kết nối được với Pi"); });
 }
+// Webcam rớt khỏi USB thì Mắt Nhà không đếm, không nhắc được: báo ngay đầu trang (không cần PIN), 30 giây xem lại
+function xem_webcam() {
+  var o = $("canh-bao-webcam");
+  fetch("/mat/hien-tai").then(function (r) {
+    if (!r.ok) return { mat_nha_dung: true };
+    return r.json();
+  }).then(function (t) {
+    var chu = "";
+    if (t.mat_nha_dung) chu = "⚠️ Mắt Nhà không chạy: Pi không đếm người, không nhắc được.";
+    else if (t.webcam === false) chu = "⚠️ Webcam mất kết nối. Pi đang tự khởi động lại USB; vài phút chưa được thì rút ra cắm lại webcam.";
+    o.textContent = chu;
+    o.classList.toggle("hien", chu !== "");
+  }).catch(function () {});
+}
+xem_webcam();
+setInterval(xem_webcam, 30000);
+
 function vao_chinh_voi(c) { hien("chinh"); dien_cai_dat(c); ve_trang_thai_tu_may(); }
 function ve_trang_thai_tu_may() { tai_trang_thai().catch(function () { bao("❌ Không kết nối được với Pi"); }); }
 

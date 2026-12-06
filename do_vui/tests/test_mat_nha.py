@@ -67,6 +67,44 @@ class TestCanhGac(unittest.TestCase):
         self.assertFalse(mat_nha.can_khoi_dong_lai(100.0, 159.0, toi_da=60))
 
 
+class TestResetUsb(unittest.TestCase):
+    """Webcam rớt khỏi USB (lỗi -71, /dev/video0 mất) thì chạy lại ffmpeg không đủ: phải khởi động lại bộ chia USB."""
+
+    def test_chua_du_60_giay_thi_chua_reset(self):
+        self.assertFalse(mat_nha.nen_reset_usb(100.0, None, 159.0))
+        self.assertTrue(mat_nha.nen_reset_usb(100.0, None, 160.0))
+
+    def test_reset_xong_doi_30_phut_moi_reset_lai(self):
+        self.assertFalse(mat_nha.nen_reset_usb(100.0, 200.0, 200.0 + 30 * 60 - 1))
+        self.assertTrue(mat_nha.nen_reset_usb(100.0, 200.0, 200.0 + 30 * 60))
+
+    def test_lenh_chi_dong_vao_bo_chia_usb(self):
+        lenh = " ".join(mat_nha.LENH_RESET_USB)
+        self.assertIn("sudo -n", lenh)
+        self.assertIn("/sys/bus/usb/devices/1-1/authorized", lenh)
+
+
+class TestTrangThaiWebcam(unittest.TestCase):
+    def test_hien_tai_bao_webcam(self):
+        import http.server, threading, http.client, json
+
+        for tuoi, mong in ((1.0, True), (mat_nha.KHUNG_CU + 1, False)):
+            class GiaCamera:
+                def lay(self, tuoi=tuoi):
+                    return b"\xff\xd8\xff\xd9", tuoi
+
+            may = http.server.ThreadingHTTPServer(("127.0.0.1", 0),
+                                                  mat_nha.tao_xu_ly(GiaCamera(), mat_nha.TrangThai()))
+            threading.Thread(target=may.serve_forever, daemon=True).start()
+            cn = http.client.HTTPConnection("127.0.0.1", may.server_address[1], timeout=5)
+            cn.request("GET", "/hien-tai")
+            du_lieu = json.loads(cn.getresponse().read())
+            cn.close()
+            may.shutdown()
+            may.server_close()
+            self.assertIs(du_lieu["webcam"], mong, tuoi)
+
+
 class TestMau(unittest.TestCase):
     def test_chi_giu_5_phut(self):
         mau = []

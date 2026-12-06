@@ -20,6 +20,13 @@ CHAY_LAI_SAU = 5                              # giây chờ trước khi chạy 
 RONG, CAO = 640, 480                          # cỡ ảnh đưa vào YOLO
 LENH_CAMERA = ["ffmpeg", "-v", "error", "-f", "v4l2", "-input_format", "mjpeg", "-video_size", "1280x720",
                "-framerate", "15", "-i", "/dev/video0", "-c:v", "copy", "-f", "mjpeg", "-"]
+# Webcam rớt khỏi USB (lỗi -71) thì Pi không tự nhận lại, kể cả khi cắm lại: tắt rồi bật bộ chia USB 2.0
+# bên trong Pi 4 (1-1, mọi cổng USB đều đi qua nó). Máy in, Arduino đang cắm cũng bị ngắt 2 giây.
+RESET_USB_SAU = 60                            # giây không có khung thì khởi động lại bộ chia USB
+RESET_USB_CACH = 30 * 60                      # giây tối thiểu giữa hai lần (webcam bị rút hẳn thì không reset mãi)
+LENH_RESET_USB = ["sudo", "-n", "sh", "-c",
+                  "echo 0 > /sys/bus/usb/devices/1-1/authorized; sleep 2; "
+                  "echo 1 > /sys/bus/usb/devices/1-1/authorized"]
 TEN_CAU = {getattr(cau_noi, ten): ten for ten in ("DUNG_DAY", "UONG_NUOC", "NHAC_NGU", "SAP_HET", "HET_GIO")}
 
 _SOI, _EOI = b"\xff\xd8", b"\xff\xd9"
@@ -144,6 +151,21 @@ def can_khoi_dong_lai(lan_cuoi, bay_gio, toi_da=KHUNG_CU):
     return bay_gio - lan_cuoi >= toi_da
 
 
+def nen_reset_usb(lan_khung_cuoi, lan_reset, bay_gio):
+    """Mất khung từ RESET_USB_SAU giây, và lần reset trước (nếu có) đã cách RESET_USB_CACH giây (monotonic)."""
+    if bay_gio - lan_khung_cuoi < RESET_USB_SAU:
+        return False
+    return lan_reset is None or bay_gio - lan_reset >= RESET_USB_CACH
+
+
+def reset_usb():
+    try:
+        subprocess.run(LENH_RESET_USB, timeout=20, check=True, capture_output=True)
+        ghi_log("Mắt Nhà: mất webcam quá 1 phút, đã khởi động lại bộ chia USB")
+    except Exception as loi:
+        ghi_log(f"Mắt Nhà: không khởi động lại được bộ chia USB: {loi!r}")
+
+
 class Camera:
     """Chạy ffmpeg đọc webcam, giữ khung mới nhất. ffmpeg chết thì 5 giây sau chạy lại."""
 
@@ -179,6 +201,7 @@ class Camera:
 
     def chay(self):
         dang_loi = False
+        bat_dau, lan_reset = time.monotonic(), None
         while True:
             co_khung = False
             try:
@@ -199,6 +222,11 @@ class Camera:
             if not dang_loi:  # chỉ ghi lần đầu hỏng, không ghi mỗi 5 giây khi webcam bị rút
                 ghi_log(f"Mắt Nhà: webcam lỗi, {ly_do}; {CHAY_LAI_SAU} giây sau chạy lại")
                 dang_loi = True
+            with self._doi:
+                lan_khung_cuoi = max(self.luc, bat_dau)
+            if nen_reset_usb(lan_khung_cuoi, lan_reset, time.monotonic()):
+                reset_usb()
+                lan_reset = time.monotonic()
             time.sleep(CHAY_LAI_SAU)
 
 
@@ -325,8 +353,10 @@ def tao_xu_ly(camera, trang_thai):
         def do_GET(self):
             duong = self.path.split("?")[0]
             if duong == "/hien-tai":
-                return self.tra(200, "application/json",
-                                json.dumps(trang_thai.lay()).encode())
+                gia_tri = trang_thai.lay()
+                jpeg, tuoi = camera.lay()
+                gia_tri["webcam"] = jpeg is not None and tuoi <= KHUNG_CU  # False: trang bố mẹ báo mất webcam
+                return self.tra(200, "application/json", json.dumps(gia_tri).encode())
             if duong == "/anh.jpg":
                 jpeg = self.khung_con_moi()
                 if jpeg:
