@@ -422,6 +422,13 @@ setInterval(() => {
   trang_thai().then(t => { if (t && t.che_do !== "do_vui") location = "/man_cho.html"; });
 }, 5000);
 fetch("/dia-chi").then(r => r.text()).then(t => document.getElementById("dia-chi").textContent = t);
+// Nhịp giờ chơi: 30 giây một lần, chỉ khi đang thật sự chơi. Máy chủ trả "khoa" thì sang màn chờ
+setInterval(() => {
+  const dang_choi_that = man === "choi" && Date.now() - hoat_dong < 60000;
+  if (!dang_choi_that) return;
+  fetch("/choi?tro=do_vui", { method: "POST" }).then(r => r.json())
+    .then(t => { if (t && t.khoa != null) location = "/man_cho.html"; }).catch(() => {});
+}, 30000);
 </script>
 </body>
 </html>

@@ -1,16 +1,18 @@
-"""Nhắc nghỉ giữa buổi học gia sư (18:30–20:00), qua loa camera ở phòng học.
+"""Nhắc nghỉ giữa buổi học gia sư (18:30–20:00), qua loa cắm vào Pi; đếm người bằng webcam C920.
 
 Không cần biết cô dạy thứ mấy: cron chạy file này 18:30 mỗi ngày. Trong 20 phút đầu, cứ 20 giây đếm số người
 trong phòng một lần; quá nửa số lần thấy từ 2 người trở lên thì tính là hôm nay có buổi học.
 Có buổi học thì 19:15 nhắc nghỉ 5 phút, 19:20 nhắc học tiếp. Mỗi ngày ghi một dòng vào log.txt.
 
+Bố mẹ biết chắc hôm nay có buổi học thì bỏ qua bước đếm:  ../vieneu-venv/bin/python nhac_nghi.py --co-hoc
 Chạy thử ngay (đếm 1 phút, chỉ cần thấy 1 người, nhắc liền):  ../vieneu-venv/bin/python nhac_nghi.py --thu
 """
-import datetime, json, os, subprocess, sys, time
+import datetime, json, os, sys, time
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
-import dem_nguoi, loa_camera
+import dem_nguoi
+import loa
 from tao_cau_hoi import AM_THANH, ten_file
 
 THEO_DOI_DEN = (18, 50)   # theo dõi phòng từ lúc chạy đến giờ này
@@ -32,12 +34,7 @@ def tao_giong():
 
 
 def noi(cau):
-    tep = os.path.join(AM_THANH, ten_file(cau))
-    try:
-        loa_camera.phat(tep)
-    except Exception as loi:  # loa camera không được thì đọc bằng loa Pi
-        print("Loa camera lỗi:", loi, flush=True)
-        subprocess.run(["aplay", "-q", tep])
+    loa.phat(os.path.join(AM_THANH, ten_file(cau)))
 
 
 def doi_den(gio_phut):
@@ -64,13 +61,16 @@ def main():
         hour=THEO_DOI_DEN[0], minute=THEO_DOI_DEN[1], second=0).timestamp()
 
     so_lan = so_lan_co_hoc = 0
+    if "--co-hoc" in sys.argv:
+        so_lan = so_lan_co_hoc = 1
+        het_gio = 0
     while time.time() < het_gio:
         try:
             n = dem_nguoi.dem(dem_nguoi.chup())
             so_lan += 1
             so_lan_co_hoc += n >= it_nhat
         except Exception as loi:
-            print("Không chụp được camera:", loi, flush=True)
+            print("Không chụp được webcam:", loi, flush=True)
         time.sleep(20)
 
     if so_lan == 0 or so_lan_co_hoc * 2 <= so_lan:

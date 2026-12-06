@@ -17,6 +17,23 @@ Restart=always
 WantedBy=default.target
 EOF
 
+# Mắt Nhà: đọc webcam, đếm người, nhắc nhở (chạy nền, ưu tiên thấp)
+cat > ~/.config/systemd/user/mat-nha.service <<'EOF'
+[Unit]
+Description=Mat Nha - dem nguoi qua webcam
+
+[Service]
+ExecStart=%h/hoc/vieneu-venv/bin/python %h/hoc/do_vui/mat_nha.py
+WorkingDirectory=%h/hoc/do_vui
+Environment=XDG_RUNTIME_DIR=/run/user/1000 HF_HUB_OFFLINE=1
+Nice=19
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+
 cat > ~/hoc/do_vui/mo_tro_choi.sh <<'EOF'
 #!/bin/bash
 # Mở trò chơi toàn màn hình trên TV (thoát bằng Alt+F4)
@@ -43,8 +60,8 @@ EOF
 
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 systemctl --user daemon-reload
-systemctl --user enable --now do-vui.service
-systemctl --user restart do-vui.service
+systemctl --user enable --now do-vui.service mat-nha.service
+systemctl --user restart do-vui.service mat-nha.service
 sleep 1
-systemctl --user is-active do-vui.service
+systemctl --user is-active do-vui.service mat-nha.service
 curl -s -o /dev/null -w "Trang web: HTTP %{http_code}\n" http://localhost:8080/

@@ -136,38 +136,36 @@ Sau đó mở `http://pi-hoc-vui:8080/loi-nhan` (hoặc dùng IP `100.x.y.z` mà
 
 ### Nhắc nghỉ giữa buổi học gia sư
 
-Cô dạy 18:30–20:00 nhưng không cố định thứ nào. Cron chạy [do_vui/nhac_nghi.py](do_vui/nhac_nghi.py) lúc 18:30 mỗi ngày:
-từ 18:30 đến 18:50, cứ 20 giây Pi đếm số người trong phòng một lần (YOLO11n, chỉ đếm, không nhận mặt, không lưu ảnh).
-Quá nửa số lần đếm thấy từ 2 người trở lên thì hôm đó tính là có buổi học. Khi đó loa camera nhắc cô cho con nghỉ 5 phút lúc 19:15,
-và nhắc học tiếp lúc 19:20. Mỗi ngày `log.txt` ghi lại có buổi học hay không.
+Cô dạy 18:30–20:00 tối thứ Tư, thứ Năm và Chủ nhật. Cron chạy [do_vui/nhac_nghi.py](do_vui/nhac_nghi.py) với `--co-hoc` vào đúng ba tối đó
+(không đếm người để đoán nữa, vì đếm hay nhầm). Loa nhắc cô cho con nghỉ 5 phút lúc 19:15 và nhắc học tiếp lúc 19:20.
 
 ```bash
 mkdir -p ~/hoc/mo_hinh
 curl -L -o ~/hoc/mo_hinh/yolo11n.onnx https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.onnx
-cd ~/hoc/do_vui && ../vieneu-venv/bin/python nhac_nghi.py --thu   # thử ngay: đếm 1 phút rồi nhắc luôn
 ```
 
 Thêm vào `crontab -e`:
 
 ```
-30 18 * * * XDG_RUNTIME_DIR=/run/user/1000 $HOME/hoc/vieneu-venv/bin/python $HOME/hoc/do_vui/nhac_nghi.py >> $HOME/hoc/log.txt 2>&1
+30 18 * * 0,3,4 XDG_RUNTIME_DIR=/run/user/1000 $HOME/hoc/vieneu-venv/bin/python $HOME/hoc/do_vui/nhac_nghi.py --co-hoc >> $HOME/hoc/log.txt 2>&1
 ```
 
-### Nhắc uống nước khi ngồi lâu
+`nhac_nghi.py --thu` tự mở webcam để đếm, nên sẽ tranh webcam với Mắt Nhà. Muốn thử thì dừng Mắt Nhà trước:
+`systemctl --user stop mat-nha`, thử xong thì `systemctl --user start mat-nha`.
 
-Từ 14:00 đến 21:30, [do_vui/nhac_uong_nuoc.py](do_vui/nhac_uong_nuoc.py) cứ mỗi phút đếm người trong phòng một lần (cùng bộ đếm ở trên).
-Có người liền 30 phút thì loa camera nhắc "Tùng Lâm ơi, ngồi lâu rồi, uống một ngụm nước đi nào!", rồi đếm lại từ đầu.
-Camera không phân biệt con với bố nên ai ngồi cũng tính. Phòng trống từ 5 phút thì coi như đã đứng dậy.
-Không nhắc trong 19:10–19:25 (giờ nhắc nghỉ khi học với cô) và 5 phút sau câu nhắc tắm, dọn đồ chơi.
+### Mắt Nhà: đếm người qua webcam, nhắc đứng dậy, uống nước, đi ngủ
+
+Dịch vụ `mat-nha` ([do_vui/mat_nha.py](do_vui/mat_nha.py)) giữ webcam, cứ 10 giây đếm người ở bàn con và bàn bố một lần
+(YOLO11n, chỉ đếm, không nhận mặt, không lưu ảnh), ghi số đếm vào `~/hoc/mat_nha.db` và nhắc qua loa theo luật trong
+[do_vui/luat.py](do_vui/luat.py): bố ngồi lâu thì nhắc đứng dậy, chiều tối nhắc uống nước, 21:00 nhắc đi ngủ.
+Không nhắc chen vào giờ học với cô. Trang `/camera` lấy hình từ Mắt Nhà, chỉ mở được trong mạng nhà.
+
+`cai_dat.sh` cài cả hai dịch vụ `do-vui` và `mat-nha`. Lần đầu, mở `http://<ip-pi>:8080/con` để đặt mã PIN của bố mẹ,
+chia vùng hai bàn ở trang "Chia vùng", và đặt giới hạn giờ chơi. Báo cáo ngày, tuần ở `/bao-cao-trang`.
 
 ```bash
-cd ~/hoc/do_vui && ../vieneu-venv/bin/python nhac_uong_nuoc.py --thu   # thử 10 phút: 2 phút là nhắc, không phát tiếng
-```
-
-Thêm vào `crontab -e`:
-
-```
-0 14 * * * XDG_RUNTIME_DIR=/run/user/1000 $HOME/hoc/vieneu-venv/bin/python $HOME/hoc/do_vui/nhac_uong_nuoc.py >> $HOME/hoc/log.txt 2>&1
+systemctl --user status mat-nha     # xem dịch vụ
+journalctl --user -u mat-nha -n 50  # xem log
 ```
 
 Thoát trò chơi bằng **Alt+F4**. Muốn tắt tự mở: xoá file `~/.config/autostart/do-vui.desktop`.

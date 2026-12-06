@@ -57,7 +57,7 @@ def _co_buoi_sang(bay_gio, nghi_hoc):
     return bay_gio.weekday() < 5 and not nghi_hoc
 
 
-def trang_thai(bay_gio, nghi_hoc, co_gia_su):
+def _trang_thai_thuong(bay_gio, nghi_hoc, co_gia_su):
     giay = bay_gio.hour * 3600 + bay_gio.minute * 60 + bay_gio.second
     phut = giay // 60
     gio = f"{bay_gio.hour}:{bay_gio.minute:02d}"
@@ -92,6 +92,31 @@ def trang_thai(bay_gio, nghi_hoc, co_gia_su):
 
     tiep = next(ten for moc, ten in MOC_TOI if moc > phut)
     return _ket_qua("ranh", "🌆", "Rảnh rỗi", MAU[0], gio, tiep_theo=tiep)
+
+
+def trang_thai(bay_gio, nghi_hoc, co_gia_su, khoa=None):
+    """khoa: None, "di_ngu" hoặc "het_gio" (từ gio_choi.trang_thai_khoa). None thì như cũ.
+    Kết quả có thêm "khoa_tro": hết giờ chơi hoặc giờ ngủ thì khoá mọi trò (cả trò của em)."""
+    kq = _trang_thai(bay_gio, nghi_hoc, co_gia_su, khoa)
+    kq["khoa_tro"] = khoa in ("het_gio", "di_ngu")
+    return kq
+
+
+def _trang_thai(bay_gio, nghi_hoc, co_gia_su, khoa):
+    kq = _trang_thai_thuong(bay_gio, nghi_hoc, co_gia_su)
+    if khoa is None:
+        return kq
+    if kq["che_do"] in ("den", "ngu_ngon"):
+        kq["khoa_do_vui"] = True  # giữ khoá để phím không mở lại Đố vui lúc 22:00-6:30
+        return kq
+    if khoa == "di_ngu":
+        return _ket_qua("di_ngu", "🌙", "Đi ngủ thôi", MAU[0], kq["gio"], khoa_do_vui=True)
+    if khoa == "het_gio":
+        if kq["che_do"] == "do_vui":
+            return _ket_qua("het_gio", "🌟", "Hôm nay chơi đủ rồi", MAU[0], kq["gio"],
+                            khoa_do_vui=True)
+        kq["khoa_do_vui"] = True
+    return kq
 
 
 def cau_dung_phut(bay_gio, nghi_hoc):

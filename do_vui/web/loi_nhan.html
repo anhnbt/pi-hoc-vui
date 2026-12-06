@@ -40,9 +40,7 @@
 
   <h2>Phát ở đâu?</h2>
   <div class="loa" id="loa">
-    <button data-loa="camera" class="chon">📷 Loa camera</button>
-    <button data-loa="pi">🔊 Loa Pi</button>
-    <button data-loa="ca_hai">Cả hai</button>
+    <button data-loa="pi" class="chon">🔊 Loa Pi</button>
   </div>
 
   <h2>Màn hình chờ buổi sáng</h2>
@@ -65,7 +63,7 @@
 <script src="loi_nhan.js"></script>
 <script>
 // Viết theo kiểu Safari cũ (iPhone 6, iOS 12) đọc được: không dùng ?. hay ??
-var loa = "camera", dang_gui = false;
+var loa = "pi", dang_gui = false;
 var o_chu = document.getElementById("chu"), trang_thai = document.getElementById("trang-thai");
 
 document.getElementById("loa").addEventListener("click", function (e) {
