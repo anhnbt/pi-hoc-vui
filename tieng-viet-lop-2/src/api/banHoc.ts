@@ -3,11 +3,11 @@ import type { ProgressMap } from '../types';
 export type Loai = 'toan' | 'chinh_ta' | 'tap_doc' | 'viet_doan' | 'khac';
 
 export const PHUT_MAC_DINH: Record<Loai, number> = {
-  toan: 20,
-  chinh_ta: 15,
-  tap_doc: 15,
-  viet_doan: 20,
-  khac: 15,
+  toan: 10,
+  chinh_ta: 10,
+  tap_doc: 5,
+  viet_doan: 15,
+  khac: 10,
 };
 
 export const TEN_LOAI: Record<Loai, string> = {
