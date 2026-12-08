@@ -608,10 +608,17 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
                 ghi_su_kien("ban_hoc_ket_thuc", "", bay_gio)
             return self.tra_json(tom_tat_ban_hoc(bay_gio))
         if phuong_thuc == "PUT" and duong == "/api/ban-hoc/hang":
+            # Đọc hết thân trước khi kiểm PIN: trả 403 khi chưa đọc thân thì trình duyệt
+            # có thể nhận lỗi mạng (kết nối bị đóng) thay vì 403 "Sai mã PIN".
+            try:
+                moi = self.doc_json()
+            except ValueError as loi:  # gồm cả JSON hỏng
+                moi = loi
             if not self.dung_pin():
                 return
             try:
-                moi = self.doc_json()
+                if isinstance(moi, ValueError):
+                    raise moi
                 if not isinstance(moi, dict):
                     raise ValueError("cần đối tượng JSON")
                 with khoa_ban_hoc:
