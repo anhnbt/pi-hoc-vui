@@ -212,16 +212,26 @@ Build và đưa lên Pi (từ máy dev, đổi đích ssh bằng biến `PI` n�
 PI=user@192.168.1.50 ./tieng-viet-lop-2/dua-len-pi.sh
 ```
 
+Script chỉ chép bản build (`dist/`). Khi phần Pi (`do_vui/`) có đổi, cập nhật mã và khởi động lại máy chủ trên Pi:
+
+```bash
+cd ~/hoc && git pull
+systemctl --user restart do-vui
+```
+
 Cài trên A07:
 
 1. Mở `http://<ip-của-pi>:8080/ban-hoc/#/con` trong Chrome, chọn menu ⋮ → **Thêm vào màn hình chính**. Lần sau mở từ biểu tượng, app chạy toàn màn hình.
+   Lúc con bấm **Bắt đầu học**, trang cũng tự xin toàn màn hình.
+   Nếu mở từ biểu tượng mà vẫn còn thanh địa chỉ (Chrome chỉ cài app thật sự trên HTTPS), mở `chrome://flags/#unsafely-treat-insecure-origin-as-secure`,
+   điền `http://<ip-của-pi>:8080`, bật **Enabled**, khởi động lại Chrome, rồi xoá biểu tượng cũ và thêm lại vào màn hình chính.
 2. Bật Tùy chọn nhà phát triển (Cài đặt → Giới thiệu điện thoại → bấm 7 lần vào Số bản dựng), rồi bật **Luôn bật màn hình khi sạc** (Stay awake) để màn hình không tắt.
 3. Cài đặt → Pin → **Bảo vệ pin**, giới hạn sạc 80% vì máy cắm sạc liên tục.
 
 Các trang khác:
 
 - Bàn của bố mở `http://<ip-của-pi>:8080/ban-hoc/#/bo`: một dòng cho biết con đang làm bài nào, ngồi bao lâu. Ngồi quá 1,5 lần giờ dự kiến thì chữ đậm và có nút **Mở câu gợi ý**.
-- Bố mẹ mở `http://<ip-của-pi>:8080/ban-hoc/#/bo-me` (bài của con và câu gợi ý). Mã PIN giống trang `/con`.
+- Bố mẹ mở `http://<ip-của-pi>:8080/ban-hoc/#/bo-me` (bài của con và câu gợi ý). Mã PIN giống trang bố mẹ `/con` của Pi.
 
 Cũng dùng được từ xa qua Tailscale như các trang khác: thay `<ip-của-pi>:8080` bằng `pi-hoc-vui:8080`.
 
