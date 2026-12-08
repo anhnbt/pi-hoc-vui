@@ -1,36 +1,17 @@
-import type { ProgressMap, TopicProgress } from '../types';
+import type { ProgressMap } from '../types';
 
 const STORAGE_KEY = 'tv2_workshop_progress_v1';
 
-export function loadProgressMap(): ProgressMap {
+/** Đọc tiến độ cũ trong localStorage, xoá khoá đó rồi trả về. Trống → null. */
+export function layVaXoaTienDoCu(): ProgressMap | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
+    if (!raw) return null;
+    window.localStorage.removeItem(STORAGE_KEY);
     const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null) return {};
-    return parsed as ProgressMap;
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    return Object.keys(parsed).length === 0 ? null : (parsed as ProgressMap);
   } catch {
-    return {};
+    return null;
   }
-}
-
-export function saveProgressMap(map: ProgressMap): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // Ignore storage quota or private browsing errors
-  }
-}
-
-export function updateTopicProgress(
-  current: ProgressMap,
-  topicId: string,
-  next: TopicProgress
-): ProgressMap {
-  const updated: ProgressMap = {
-    ...current,
-    [topicId]: next,
-  };
-  saveProgressMap(updated);
-  return updated;
 }

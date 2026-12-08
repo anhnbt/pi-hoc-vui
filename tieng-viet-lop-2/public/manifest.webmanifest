@@ -1,0 +1,8 @@
+{
+  "name": "Bàn học",
+  "short_name": "Bàn học",
+  "start_url": "./#/con",
+  "display": "fullscreen",
+  "background_color": "#FAF8F4",
+  "theme_color": "#FAF8F4"
+}
