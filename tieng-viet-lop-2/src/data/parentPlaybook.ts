@@ -22,7 +22,7 @@ export const PARENT_SCENARIOS: ParentScenario[] = [
           key: 'B',
           text: 'Con nghĩ không ra ý, không biết bắt đầu câu đầu tiên sao.',
           microAction:
-            'Mở ngay tab "Xưởng Của Con", cho con đọc câu hỏi gợi ý Câu 1 và bấm chọn 1–2 thẻ màu có sẵn thay vì bắt con tự nghĩ từ đầu.',
+            'Xếp một bài "Viết đoạn văn" vào hàng bài trên bàn học của con, cho con đọc câu hỏi gợi ý Câu 1 và bấm chọn 1–2 thẻ màu có sẵn thay vì bắt con tự nghĩ từ đầu.',
         },
         {
           key: 'C',
@@ -54,7 +54,7 @@ export const PARENT_SCENARIOS: ParentScenario[] = [
           key: 'A',
           text: 'Con sợ sai chính tả hoặc dùng từ bị cô phê bình.',
           microAction:
-            'Dùng "Xưởng Của Con" để lắp nháp trên máy trước. Trên màn hình xóa sửa không tốn sức, kiểm tra đủ ý và đúng chữ xong mới chép 1 lần sạch đẹp vào vở.',
+            'Xếp một bài "Viết đoạn văn" vào hàng bài để con lắp nháp trên máy ở bàn học trước. Trên màn hình xóa sửa không tốn sức, kiểm tra đủ ý và đúng chữ xong mới chép 1 lần sạch đẹp vào vở.',
         },
         {
           key: 'B',
@@ -104,7 +104,7 @@ export const PARENT_SCENARIOS: ParentScenario[] = [
           key: 'C',
           text: 'Con mệt hoặc buồn ngủ sau cả ngày đi học ở trường.',
           microAction:
-            'Cho con đứng dậy vươn vai, uống nước trong 2 phút. Chỉ làm đúng 2 câu ngắn trong Xưởng Của Con hôm nay, phần chép vở để sáng mai hoặc sau khi nghỉ ngơi.',
+            'Cho con đứng dậy vươn vai, uống nước trong 2 phút. Chỉ làm đúng 2 câu ngắn trong bài "Viết đoạn văn" trên bàn học hôm nay, phần chép vở để sáng mai hoặc sau khi nghỉ ngơi.',
         },
       ],
     },

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { guiXuongCu } from './api/banHoc';
 import { useHashRoute } from './hooks/useHashRoute';
-import { layVaXoaTienDoCu } from './utils/storage';
+import { layVaXoaTienDoCu, STORAGE_KEY } from './utils/storage';
 import { ParentPage } from './pages/ParentPage';
 import { StudentDeskPage } from './pages/StudentDeskPage';
 import { DadDeskPage } from './pages/DadDeskPage';
@@ -15,7 +15,7 @@ export function App() {
       guiXuongCu(cu).catch(() => {
         // Gửi không được: trả lại khoá để lần sau thử lại.
         try {
-          window.localStorage.setItem('tv2_workshop_progress_v1', JSON.stringify(cu));
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cu));
         } catch {
           /* bỏ qua */
         }

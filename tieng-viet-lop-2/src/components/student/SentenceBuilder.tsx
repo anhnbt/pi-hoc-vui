@@ -20,8 +20,10 @@ interface SentenceBuilderProps {
   onSaveDraft: (sentences: string[]) => void;
   onComplete: (sentences: string[]) => void;
   onBackToTopics?: () => void;
-  /** Ẩn nút quay về danh sách chủ đề (màn hình con ở bàn học). */
+  /** Màn hình con ở bàn học: ẩn nút quay về danh sách chủ đề và thanh tên chủ đề (đã có tên bài ở trên). */
   hideBackToTopics?: boolean;
+  /** Đang gửi đoạn văn: khoá nút hoàn thành để không bấm hai lần. */
+  completing?: boolean;
 }
 
 export function SentenceBuilder({
@@ -31,6 +33,7 @@ export function SentenceBuilder({
   onComplete,
   onBackToTopics,
   hideBackToTopics = false,
+  completing = false,
 }: SentenceBuilderProps) {
   const [sentences, setSentences] = useState<string[]>(() =>
     topic.steps.map((_, idx) => initialSentences[idx] ?? '')
@@ -103,9 +106,9 @@ export function SentenceBuilder({
 
   return (
     <section className="space-y-4">
-      {/* Thanh đầu: Quay lại + Tên chủ đề + Stepper 4 bước */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
-        {!hideBackToTopics && (
+      {/* Thanh đầu: Quay lại + Tên chủ đề (ở bàn học thì tên bài đã hiện phía trên) */}
+      {!hideBackToTopics && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
           <button
             type="button"
             onClick={onBackToTopics}
@@ -114,17 +117,17 @@ export function SentenceBuilder({
             <ArrowLeft className="h-4 w-4" />
             <span>Danh sách chủ đề</span>
           </button>
-        )}
 
-        <div className={hideBackToTopics ? 'text-left' : 'text-right'}>
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-            Chủ đề đang viết
-          </p>
-          <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
-            {topic.title}
-          </h2>
+          <div className="text-right">
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
+              Chủ đề đang viết
+            </p>
+            <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
+              {topic.title}
+            </h2>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Thanh tiến độ từng câu */}
       <div
@@ -254,7 +257,8 @@ export function SentenceBuilder({
           <button
             type="button"
             onClick={handleNext}
-            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-base font-extrabold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99]"
+            disabled={isLastStep && completing}
+            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-base font-extrabold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span>
               {isLastStep

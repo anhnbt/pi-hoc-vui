@@ -34,8 +34,6 @@ export interface WritingTopic {
   steps: SentenceStep[];
 }
 
-export type AppTab = 'parent' | 'student';
-
 export interface TopicProgress {
   sentences: string[];
   completed: boolean;

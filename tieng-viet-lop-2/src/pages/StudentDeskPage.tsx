@@ -102,7 +102,14 @@ export function StudentDeskPage() {
           tomTat={tomTat}
           dangGui={dangGui}
           saoMoi={saoMoi}
-          onBatDau={() => goi(batDau)}
+          onBatDau={() => {
+            // Trên HTTP thường Chrome không cài PWA nên manifest "fullscreen" có thể không có tác dụng:
+            // xin toàn màn hình ngay lúc con chạm (cần cử chỉ người dùng). Lỗi thì thôi.
+            if (!document.fullscreenElement) {
+              document.documentElement.requestFullscreen?.()?.catch(() => {});
+            }
+            goi(batDau);
+          }}
           onXong={(id) => goi(() => xong(id))}
           onLamMoi={lamMoi}
           setDangGui={setDangGui}
@@ -156,26 +163,27 @@ function NoiDung({
     );
   }
 
-  if (!tomTat.buoi) {
+  const bai = tomTat.dang_lam;
+  if (!tomTat.buoi || !bai) {
+    // Có buổi mà chưa thấy bài đang làm (lúc Pi vừa đổi hàng): vẫn hiện số bài, không có nút.
     return (
       <ManChu>
         <p className="text-3xl font-extrabold text-slate-800">
           Hôm nay có {tomTat.hang.length} bài
         </p>
-        <button
-          type="button"
-          onClick={onBatDau}
-          disabled={dangGui}
-          className="min-h-20 w-full max-w-sm rounded-3xl bg-sky-600 px-8 text-3xl font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
-        >
-          Bắt đầu học
-        </button>
+        {!tomTat.buoi && (
+          <button
+            type="button"
+            onClick={onBatDau}
+            disabled={dangGui}
+            className="min-h-20 w-full max-w-sm rounded-3xl bg-sky-600 px-8 text-3xl font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
+          >
+            Bắt đầu học
+          </button>
+        )}
       </ManChu>
     );
   }
-
-  const bai = tomTat.dang_lam;
-  if (!bai) return null;
 
   const chuDe =
     bai.loai === 'viet_doan' && bai.chu_de
@@ -211,6 +219,7 @@ function NoiDung({
           bai={bai}
           chuDe={chuDe}
           nhap={tomTat.xuong[bai.id]?.sentences ?? []}
+          dangGui={dangGui}
           onXong={onXong}
           onLamMoi={onLamMoi}
           setDangGui={setDangGui}
@@ -252,6 +261,7 @@ function XuongVietDoan({
   bai,
   chuDe,
   nhap,
+  dangGui,
   onXong,
   onLamMoi,
   setDangGui,
@@ -259,6 +269,7 @@ function XuongVietDoan({
   bai: Bai;
   chuDe: WritingTopic;
   nhap: string[];
+  dangGui: boolean;
   onXong: (id: string) => void;
   onLamMoi: (moi?: TomTat) => void;
   setDangGui: (v: boolean) => void;
@@ -328,6 +339,7 @@ function XuongVietDoan({
       onSaveDraft={luuNhap}
       onComplete={hoanThanh}
       hideBackToTopics
+      completing={dangGui}
     />
   );
 }

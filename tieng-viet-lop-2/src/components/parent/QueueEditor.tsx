@@ -87,6 +87,7 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
   const daSuaRef = useRef(false);
   daSuaRef.current = daSua;
   const oNhap = useRef<Record<string, HTMLInputElement | null>>({});
+  const khungChuDe = useRef<HTMLDivElement | null>(null);
 
   const keyMoi = () => `moi-${++demKey.current}`;
 
@@ -111,10 +112,10 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
       setDong(tuMayChu(tomTat));
       return;
     }
-    const idXong = new Set(tomTat.hang.filter((b) => b.xong_luc).map((b) => b.id));
-    if (idXong.size === 0) return;
+    // `hang` chỉ có bài chưa xong: dòng mang mã không còn trong đó là bài con vừa làm xong.
+    const idConLai = new Set(tomTat.hang.map((b) => b.id));
     setDong((cu) => {
-      const con = cu.filter((d) => !d.id || !idXong.has(d.id));
+      const con = cu.filter((d) => !d.id || idConLai.has(d.id));
       return con.length === cu.length ? cu : con;
     });
   }, [tomTat]);
@@ -124,6 +125,10 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
     const t = window.setTimeout(() => setDaLuu(false), 3000);
     return () => window.clearTimeout(t);
   }, [daLuu]);
+
+  useEffect(() => {
+    if (chonChuDeCho) khungChuDe.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [chonChuDeCho]);
 
   useEffect(() => {
     if (keyCanFocus && oNhap.current[keyCanFocus]) {
@@ -303,7 +308,7 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
 
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="min-w-0 flex-1 basis-48">
-                        <span className="sr-only">Tên bài</span>
+                        <span className="sr-only">Tên bài {i + 1}</span>
                         <input
                           ref={(el) => {
                             oNhap.current[d.key] = el;
@@ -323,6 +328,7 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
                           min={1}
                           max={120}
                           step={1}
+                          aria-label={`Số phút bài ${i + 1}`}
                           value={d.phut}
                           onChange={(e) => suaDong(d.key, { phut: e.target.value })}
                           className="min-h-[44px] w-20 rounded-xl border border-stone-300 bg-white px-2 py-2 text-center text-base text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
@@ -367,7 +373,7 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
                         <button
                           type="button"
                           onClick={() => setChonChuDeCho(d.key)}
-                          className="min-h-[36px] rounded-lg px-2 font-bold text-sky-700 underline-offset-2 hover:underline"
+                          className="min-h-[44px] rounded-lg px-2 font-bold text-sky-700 underline-offset-2 hover:underline"
                         >
                           Đổi chủ đề
                         </button>
@@ -406,12 +412,15 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
           </div>
 
           {chonChuDeCho && (
-            <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/30 p-3">
+            <div
+              ref={khungChuDe}
+              className="scroll-mt-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/30 p-3"
+            >
               <div className="mb-2 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setChonChuDeCho(null)}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-white"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-white"
                 >
                   <X className="h-4 w-4" />
                   Đóng
@@ -475,7 +484,7 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
               type="button"
               onClick={bamLuu}
               disabled={!daSua || coLoi || dangLuu}
-              className="min-h-[48px] rounded-xl bg-sky-600 px-6 py-2 text-base font-bold text-white shadow-sm transition hover:bg-sky-700 disabled:bg-stone-300 disabled:shadow-none"
+              className="min-h-[48px] rounded-xl bg-sky-600 px-6 py-2 text-base font-bold text-white shadow-sm transition hover:bg-sky-700 disabled:bg-stone-300 disabled:text-stone-700 disabled:shadow-none"
             >
               {dangLuu ? 'Đang lưu…' : 'Lưu'}
             </button>
@@ -485,7 +494,7 @@ export function QueueEditor({ tomTat, onDaLuu }: QueueEditorProps) {
                 <button
                   type="button"
                   onClick={huySua}
-                  className="min-h-[40px] rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-stone-100"
+                  className="min-h-[44px] rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-stone-100"
                 >
                   Huỷ thay đổi
                 </button>

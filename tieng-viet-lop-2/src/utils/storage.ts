@@ -1,6 +1,7 @@
 import type { ProgressMap } from '../types';
 
-const STORAGE_KEY = 'tv2_workshop_progress_v1';
+/** Khoá localStorage của tiến độ Xưởng cũ (trước khi tiến độ lên Pi). */
+export const STORAGE_KEY = 'tv2_workshop_progress_v1';
 
 /** Đọc tiến độ cũ trong localStorage, xoá khoá đó rồi trả về. Trống → null. */
 export function layVaXoaTienDoCu(): ProgressMap | null {

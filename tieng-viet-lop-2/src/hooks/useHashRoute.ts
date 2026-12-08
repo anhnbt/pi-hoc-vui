@@ -6,7 +6,7 @@ function doc(): { trang: Trang; tinhHuong: string | null } {
   const hash = window.location.hash.replace(/^#/, '');
   const [duongDan, query = ''] = hash.split('?');
   const tinhHuong = new URLSearchParams(query).get('tinh-huong');
-  const ten = duongDan.replace(/^\/+/, '');
+  const ten = duongDan.replace(/^\/+/, '').replace(/\/+$/, '');
   const trang: Trang = ten === 'con' ? 'con' : ten === 'bo' ? 'bo' : 'bo-me';
   return { trang, tinhHuong };
 }
