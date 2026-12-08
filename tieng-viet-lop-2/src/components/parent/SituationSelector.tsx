@@ -1,10 +1,11 @@
-import { Hand, Eraser, CloudRain, HelpCircle, type LucideIcon } from 'lucide-react';
+import { Hand, Eraser, CloudRain, Shapes, HelpCircle, type LucideIcon } from 'lucide-react';
 import type { ParentScenario } from '../../types';
 
 const SCENARIO_ICONS: Record<string, LucideIcon> = {
   Hand,
   Eraser,
   CloudRain,
+  Shapes,
 };
 
 interface SituationSelectorProps {
@@ -26,7 +27,7 @@ export function SituationSelector({
         </h2>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {scenarios.map((scenario, index) => {
           const IconComponent = SCENARIO_ICONS[scenario.icon] ?? HelpCircle;
           const isSelected = scenario.id === selectedId;

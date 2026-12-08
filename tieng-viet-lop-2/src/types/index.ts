@@ -7,7 +7,7 @@ export interface VocabularyChip {
 }
 
 export interface ParentScenario {
-  id: 'avoidance' | 'perfectionism' | 'overwhelmed';
+  id: 'avoidance' | 'perfectionism' | 'overwhelmed' | 'distracted';
   label: string;
   icon: string;
   validationScript: string;

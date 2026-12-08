@@ -10,7 +10,7 @@ import type { ParentScenario } from '../../types';
 
 interface ActionScriptCardProps {
   scenario: ParentScenario;
-  onGoToWorkshop: () => void;
+  onGoToWorkshop?: () => void;
 }
 
 export function ActionScriptCard({
@@ -113,14 +113,16 @@ export function ActionScriptCard({
             <p className="text-base font-medium leading-relaxed text-emerald-950">
               {activeChoice.microAction}
             </p>
-            <button
-              type="button"
-              onClick={onGoToWorkshop}
-              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
-            >
-              <span>Mở Xưởng Của Con cùng bé</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            {onGoToWorkshop && (
+              <button
+                type="button"
+                onClick={onGoToWorkshop}
+                className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+              >
+                <span>Mở Xưởng Của Con cùng bé</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
           </div>
         )}
       </article>

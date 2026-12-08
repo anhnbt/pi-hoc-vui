@@ -11,12 +11,15 @@ interface TopicGridProps {
   topics: WritingTopic[];
   progressMap: ProgressMap;
   onSelectTopic: (topicId: string, openFinalIfDone: boolean) => void;
+  /** Bố mẹ chọn chủ đề cho bài Viết đoạn văn: đổi lời, ẩn tiến độ. */
+  cheDoChon?: boolean;
 }
 
 export function TopicGrid({
   topics,
   progressMap,
   onSelectTopic,
+  cheDoChon = false,
 }: TopicGridProps) {
   const completedCount = topics.filter((t) => progressMap[t.id]?.completed).length;
 
@@ -25,19 +28,23 @@ export function TopicGrid({
       <div className="flex flex-col gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 id="topic-grid-heading" className="text-lg font-extrabold text-slate-900">
-            5 Chủ Đề Viết Đoạn Văn HK1
+            {cheDoChon ? 'Chọn chủ đề cho bài Viết đoạn văn' : '5 Chủ Đề Viết Đoạn Văn HK1'}
           </h2>
           <p className="text-sm text-slate-600">
-            Bé chọn 1 chủ đề, lắp ghép từng câu ngắn theo gợi ý rồi chép vào vở nhé!
+            {cheDoChon
+              ? 'Mỗi chủ đề là 4 câu ngắn có gợi ý. Con sẽ ghép câu ngay trên máy ở bàn học.'
+              : 'Bé chọn 1 chủ đề, lắp ghép từng câu ngắn theo gợi ý rồi chép vào vở nhé!'}
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 self-start rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-amber-800 shadow-xs ring-1 ring-amber-200">
-          <Award className="h-5 w-5 text-amber-500" />
-          <span>
-            Đã hoàn thành: {completedCount}/{topics.length}
-          </span>
-        </div>
+        {!cheDoChon && (
+          <div className="inline-flex items-center gap-2 self-start rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-amber-800 shadow-xs ring-1 ring-amber-200">
+            <Award className="h-5 w-5 text-amber-500" />
+            <span>
+              Đã hoàn thành: {completedCount}/{topics.length}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -92,7 +99,13 @@ export function TopicGrid({
 
               <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 text-sm font-bold text-sky-700 group-hover:text-sky-800">
                 <span>
-                  {isCompleted ? 'Xem lại & chép vào vở' : filledCount > 0 ? 'Làm tiếp' : 'Bắt đầu ghép câu'}
+                  {cheDoChon
+                    ? 'Chọn chủ đề này'
+                    : isCompleted
+                      ? 'Xem lại & chép vào vở'
+                      : filledCount > 0
+                        ? 'Làm tiếp'
+                        : 'Bắt đầu ghép câu'}
                 </span>
                 <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
               </div>

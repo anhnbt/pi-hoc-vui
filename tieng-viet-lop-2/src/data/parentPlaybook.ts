@@ -115,4 +115,43 @@ export const PARENT_SCENARIOS: ParentScenario[] = [
       'Thôi khóc đi rồi ngồi làm tiếp, không ai dỗ đâu.',
     ],
   },
+  // NHÁP: bố duyệt
+  {
+    id: 'distracted',
+    label: 'Con ngồi nhưng nghịch / Lơ đễnh',
+    icon: 'Shapes',
+    validationScript:
+      'Bố thấy con vẫn ngồi vào bàn đúng giờ, thế là giỏi rồi. Ngồi lâu thì tay chân cứ muốn đi chơi một chút, ai cũng vậy, bố cũng thế mà.',
+    externalizationScript:
+      'Hình như anh Nghịch vừa lẻn lên bàn rủ con chơi rồi! Anh ấy hay rủ đúng lúc mình đang làm dở đấy. Bố với con mời anh Nghịch ra ngồi chờ ở góc bàn, mình làm xong phần này rồi cho anh ấy chơi cùng 1 phút nhé.',
+    diagnosticOptions: {
+      question: 'Bố hỏi nhẹ: "Anh Nghịch đang rủ con làm gì thế?"',
+      choices: [
+        {
+          key: 'A',
+          text: 'Trên bàn có đồ chơi, cục tẩy, cái bút hay quá nên con cứ cầm lên nghịch.',
+          microAction:
+            'Bố với con dọn bàn trong 30 giây: chỉ để lại vở, sách đang làm và đúng 1 cây bút. Đồ chơi và đồ thừa cho vào "hộp chờ của anh Nghịch", làm xong bài này con được mở hộp.',
+        },
+        {
+          key: 'B',
+          text: 'Bài dài quá, con không biết làm đến bao giờ mới xong.',
+          microAction:
+            'Bố lấy bút chì khoanh đúng 1 phần nhỏ (một phép tính hoặc 2 dòng) và nói: "Mình chỉ làm đến đây thôi." Con làm xong phần khoanh thì bố đánh một dấu tích thật to, rồi mới khoanh phần tiếp theo.',
+        },
+        {
+          key: 'C',
+          text: 'Con ngồi lâu rồi, người cứ ngọ nguậy, muốn đứng dậy.',
+          microAction:
+            'Cho con đứng dậy nhảy bật tại chỗ 5 cái hoặc vươn vai thật cao rồi uống ngụm nước, hết 1 phút. Ngồi lại, bố hỏi: "Vòng tròn đồng hồ của bài này còn mấy phút nhỉ?" để con tự nhìn và bắt đầu lại.',
+        },
+      ],
+    },
+    dontSay: [
+      'Ngồi im! Con có tập trung vào không hả?',
+      'Ngồi cả buổi mà chưa xong nổi một bài là sao?',
+      'Cầm đồ chơi lần nữa là bố vứt đi đấy!',
+      'Bạn A tối nào cũng ngồi học ngoan, sao con không được như thế?',
+    ],
+  },
 ];
