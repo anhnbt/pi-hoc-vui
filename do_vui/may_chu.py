@@ -560,7 +560,10 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
 
     def phuc_vu_ban_hoc(self, duong):
         goc = os.path.realpath(BAN_HOC_DIST)
-        tep = os.path.realpath(os.path.join(goc, urllib.parse.unquote(duong[len("/ban-hoc/"):])))
+        try:
+            tep = os.path.realpath(os.path.join(goc, urllib.parse.unquote(duong[len("/ban-hoc/"):])))
+        except ValueError:  # ví dụ có ký tự null
+            tep = os.path.join(goc, "index.html")
         if os.path.commonpath([goc, tep]) != goc or not os.path.isfile(tep):
             tep = os.path.join(goc, "index.html")
         try:
@@ -593,12 +596,16 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
             ma = parse_qs(url.query).get("id", [""])[0]
             with khoa_ban_hoc:
                 du = ban_hoc.doc(BAN_HOC_TEP)
+                co_buoi = du["buoi"] is not None
                 bai = ban_hoc.danh_dau_xong(du, ma, bay_gio)
                 if bai is not None:
                     ban_hoc.ghi(du, BAN_HOC_TEP)
+                het_buoi = co_buoi and du["buoi"] is None
             if bai is None:
                 return self.tra_loi_chu(409, "Đây không phải bài đang làm")
             ghi_su_kien("ban_hoc_xong", f"{bai['ten']}|{bai['phut']}|{round(bai.get('giay_ngoi', 0) / 60)}", bay_gio)
+            if het_buoi:
+                ghi_su_kien("ban_hoc_ket_thuc", "", bay_gio)
             return self.tra_json(tom_tat_ban_hoc(bay_gio))
         if phuong_thuc == "PUT" and duong == "/api/ban-hoc/hang":
             if not self.dung_pin():
@@ -609,10 +616,14 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
                     raise ValueError("cần đối tượng JSON")
                 with khoa_ban_hoc:
                     du = ban_hoc.doc(BAN_HOC_TEP)
+                    co_buoi = du["buoi"] is not None
                     ban_hoc.luu_hang(du, moi.get("hang"))
                     ban_hoc.ghi(du, BAN_HOC_TEP)
+                    het_buoi = co_buoi and du["buoi"] is None
             except ValueError as loi:  # gồm cả JSON hỏng
                 return self.tra_loi_chu(400, str(loi))
+            if het_buoi:
+                ghi_su_kien("ban_hoc_ket_thuc", "", bay_gio)
             return self.tra_json(tom_tat_ban_hoc(bay_gio))
         if phuong_thuc == "PUT" and duong.startswith("/api/ban-hoc/xuong/"):
             ma = urllib.parse.unquote(duong[len("/api/ban-hoc/xuong/"):])

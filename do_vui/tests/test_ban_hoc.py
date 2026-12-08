@@ -49,8 +49,8 @@ class TestBanHoc(unittest.TestCase):
         d = self.moi(bai(ten="A"), bai(ten="B"))
         ban_hoc.bat_dau(d, T)
         xong = ban_hoc.danh_dau_xong(d, d["hang"][0]["id"], T)
-        ban_hoc.luu_hang(d, [dict(bai(ten="C"), id=xong["id"])])
-        self.assertEqual([b["ten"] for b in d["hang"]], ["A", "C"])
+        ban_hoc.luu_hang(d, [dict(bai(ten="C"), id=xong["id"]), bai(ten="D")])
+        self.assertEqual([b["ten"] for b in d["hang"]], ["A", "D"])  # dòng mang mã bài đã xong bị bỏ qua
         self.assertEqual(d["hang"][0]["id"], xong["id"])
         self.assertIsNotNone(d["hang"][0]["xong_luc"])
         self.assertNotEqual(d["hang"][1]["id"], xong["id"])
@@ -147,6 +147,51 @@ class TestBanHoc(unittest.TestCase):
         d = ban_hoc.doc(self.tep)
         self.assertEqual([b["id"] for b in d["hang"]], ["ab12cd"])
         ban_hoc.luu_hang(d, [bai()])
+        self.assertEqual(len(d["hang"]), 1)
+        self.assertRegex(d["hang"][0]["id"], r"^[0-9a-f]{6}$")
+        self.assertNotEqual(d["hang"][0]["id"], "ab12cd")
+
+    def test_luu_hang_bo_qua_bai_vua_xong(self):
+        # bố mẹ đang sửa hàng thì con làm xong A: bản gửi lên vẫn còn A, không được hồi sinh A
+        d = self.moi(bai(ten="A"), bai(ten="B"))
+        ban_hoc.bat_dau(d, T)
+        id_a, id_b = d["hang"][0]["id"], d["hang"][1]["id"]
+        ban_hoc.danh_dau_xong(d, id_a, T)
+        ban_hoc.luu_hang(d, [dict(bai(ten="A"), id=id_a), dict(bai(ten="B"), id=id_b)])
+        self.assertEqual([(b["id"], b["ten"]) for b in d["hang"]], [(id_a, "A"), (id_b, "B")])
+        self.assertIsNotNone(d["hang"][0]["xong_luc"])
+        self.assertIsNone(d["hang"][1]["xong_luc"])
+        t = ban_hoc.tom_tat(d, T, "06:30", True, False)
+        self.assertEqual((t["sao"], t["tong"]), (1, 2))
+
+    def test_luu_hang_id_khong_phai_chuoi(self):
+        for ma in (5, ["x"], {"a": 1}, True):
+            with self.assertRaises(ValueError):
+                ban_hoc.luu_hang(ban_hoc.doc(self.tep), [dict(bai(), id=ma)])
+        d = ban_hoc.doc(self.tep)
+        ban_hoc.luu_hang(d, [dict(bai(), id=None)])
+        self.assertEqual(len(d["hang"]), 1)
+
+    def test_buoc_buoi_khong_con_bai_ket_thuc(self):
+        d = self.dang_hoc()
+        d["hang"][0]["xong_luc"] = "2026-12-09T15:59:00"
+        self.assertEqual(ban_hoc.buoc(d, T, True, False), ["ket_thuc"])
+        self.assertIsNone(d["buoi"])
+
+    def test_buoc_vang_tu_hong_dat_lai(self):
+        d = self.dang_hoc()
+        d["buoi"]["vang_tu"] = "khong phai gio"
+        self.assertEqual(ban_hoc.buoc(d, T, False, False), [])
+        self.assertEqual(d["buoi"]["vang_tu"], "2026-12-09T16:00:00")
+        self.assertEqual(ban_hoc.buoc(d, T + timedelta(minutes=31), False, False), ["ket_thuc"])
+
+    def test_don_cu_xoa_xuong_mo_coi(self):
+        d = self.moi(bai(ten="con"))
+        con_id = d["hang"][0]["id"]
+        d["xuong"][con_id] = {"sentences": [], "completed": False}
+        d["xuong"]["mo_coi"] = {"sentences": ["x"], "completed": False}
+        ban_hoc.don_cu(d, T)
+        self.assertEqual(list(d["xuong"]), [con_id])
 
     def dang_hoc(self):
         d = self.moi(bai())

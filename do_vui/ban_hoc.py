@@ -86,12 +86,18 @@ def luu_hang(du_lieu, moi):
     if not isinstance(moi, list):
         raise ValueError("hàng bài phải là danh sách")
     kiem = [_kiem_tra_bai(b) for b in moi]  # kiểm hết trước khi đổi gì
+    for b in moi:
+        if b.get("id") is not None and not isinstance(b.get("id"), str):
+            raise ValueError("mã bài phải là chuỗi")
     xong = [b for b in du_lieu["hang"] if b.get("xong_luc")]
     cu = {b["id"]: b for b in du_lieu["hang"] if not b.get("xong_luc")}
-    da_co = {b["id"] for b in xong}
+    ids_xong = {b["id"] for b in xong}  # cố định, tính trước khi ghép
+    da_co = set(ids_xong)
     hang = []
     for b, (ten, phut, chu_de) in zip(moi, kiem):
         ma = b.get("id")
+        if ma in ids_xong:
+            continue  # con vừa làm xong bài này trong lúc bố mẹ đang sửa hàng: không hồi sinh
         if ma in cu and ma not in da_co:
             giay_ngoi = cu[ma].get("giay_ngoi", 0)
         else:
@@ -144,7 +150,9 @@ def buoc(du_lieu, bay_gio, con_co_mat, gia_su, giay=NHIP):
         if buoi.get("vang_tu") is None:
             buoi["vang_tu"] = _gio(bay_gio)
         tu = _doc_gio(buoi["vang_tu"])
-        if tu is not None and bay_gio - tu > VANG_TOI_DA:
+        if tu is None:  # tệp hỏng: tính vắng lại từ bây giờ
+            buoi["vang_tu"] = _gio(bay_gio)
+        elif bay_gio - tu > VANG_TOI_DA:
             du_lieu["buoi"] = None
             return ["ket_thuc"]
     elif con_co_mat is True:
@@ -164,6 +172,9 @@ def don_cu(du_lieu, bay_gio):
         else:
             giu.append(b)
     du_lieu["hang"] = giu
+    con = {b.get("id") for b in giu}
+    for ma in [m for m in du_lieu["xuong"] if m not in con]:
+        del du_lieu["xuong"][ma]
 
 
 def luu_xuong(du_lieu, ma, cau, xong):

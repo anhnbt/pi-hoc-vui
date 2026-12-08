@@ -104,10 +104,53 @@ class TestBanHoc(CoThuMucTam):
         self.assertEqual(self.su_kien("ban_hoc_xong"), [("ban_hoc_xong", "Toán|10|0")])
 
     def test_xuong_luu_theo_id(self):
-        ma, kq = self.json("PUT", "/api/ban-hoc/xuong/abc123", {"sentences": ["Một.", "Hai."], "completed": False})
+        _, kq = self.dat_hang()
+        ma_bai = kq["dang_lam"]["id"]
+        ma, kq = self.json("PUT", "/api/ban-hoc/xuong/" + ma_bai, {"sentences": ["Một.", "Hai."], "completed": False})
         self.assertEqual((ma, kq), (200, {"ok": True}))
         _, kq = self.json("GET", "/api/ban-hoc")
-        self.assertEqual(kq["xuong"]["abc123"]["sentences"], ["Một.", "Hai."])
+        self.assertEqual(kq["xuong"][ma_bai]["sentences"], ["Một.", "Hai."])
+
+    def test_xong_bai_cuoi_ghi_ket_thuc(self):
+        _, kq = self.dat_hang([dict(BAI)])
+        self.json("POST", "/api/ban-hoc/bat-dau")
+        self.assertEqual(self.su_kien("ban_hoc_ket_thuc"), [])
+        _, kq = self.json("POST", "/api/ban-hoc/xong?id=" + kq["dang_lam"]["id"])
+        self.assertIsNone(kq["buoi"])
+        self.assertEqual(self.su_kien("ban_hoc_ket_thuc"), [("ban_hoc_ket_thuc", "")])
+
+    def test_xong_chua_het_bai_khong_ket_thuc(self):
+        _, kq = self.dat_hang()
+        self.json("POST", "/api/ban-hoc/bat-dau")
+        self.json("POST", "/api/ban-hoc/xong?id=" + kq["dang_lam"]["id"])
+        self.assertEqual(self.su_kien("ban_hoc_ket_thuc"), [])
+
+    def test_put_hang_rong_ghi_ket_thuc(self):
+        self.dat_hang()
+        self.json("POST", "/api/ban-hoc/bat-dau")
+        ma, kq = self.json("PUT", "/api/ban-hoc/hang", {"hang": []}, "1234")
+        self.assertEqual(ma, 200)
+        self.assertIsNone(kq["buoi"])
+        self.assertEqual(self.su_kien("ban_hoc_ket_thuc"), [("ban_hoc_ket_thuc", "")])
+        self.json("PUT", "/api/ban-hoc/hang", {"hang": []}, "1234")  # không có buổi: không ghi thêm
+        self.assertEqual(len(self.su_kien("ban_hoc_ket_thuc")), 1)
+
+    def test_put_hang_id_sai_kieu_tra_400(self):
+        ma, _ = self.goi("PUT", "/api/ban-hoc/hang", {"hang": [dict(BAI, id=5)]}, "1234")
+        self.assertEqual(ma, 400)
+
+    def test_put_duong_la_404(self):
+        self.assertEqual(self.goi("PUT", "/api/ban-hoc/khong-co", {}, "1234")[0], 404)
+        self.assertEqual(self.goi("PUT", "/khong-co", {})[0], 404)
+
+    def test_phuc_vu_duong_co_null(self):
+        dist = os.path.join(self.tmp.name, "dist")
+        os.makedirs(dist)
+        with open(os.path.join(dist, "index.html"), "w") as f:
+            f.write("INDEX")
+        with mock.patch.object(may_chu, "BAN_HOC_DIST", dist):
+            self.assertEqual(self.goi("GET", "/ban-hoc/%00"), (200, b"INDEX"))
+            self.assertEqual(self.goi("GET", "/ban-hoc/a%00b.js"), (200, b"INDEX"))
 
     def test_xuong_cu_chi_nhan_mot_lan(self):
         self.json("POST", "/api/ban-hoc/xuong-cu", {"a": 1})
@@ -158,6 +201,20 @@ class TestBanHoc(CoThuMucTam):
         may_chu.nhip_ban_hoc(T3_15H, mau)
         self.assertEqual(len(mau), 0)
         self.assertIsNone(may_chu.con_co_mat_gan_nhat)
+
+    def test_nhip_vang_lau_ghi_ket_thuc(self):
+        mat = MatNhaGia({"t": T3_15H.strftime(ban_hoc.DINH_DANG), "con": 0})
+        self.addCleanup(mat.dong)
+        mock.patch.object(may_chu, "MAT_NHA", mat.url).start()
+        self.dat_hang()
+        self.json("POST", "/api/ban-hoc/bat-dau")
+        du = ban_hoc.doc(self.tep)
+        du["buoi"]["vang_tu"] = "2026-12-08T14:00:00"  # vắng từ 1 tiếng trước
+        ban_hoc.ghi(du, self.tep)
+        may_chu.nhip_ban_hoc(T3_15H, collections.deque(maxlen=12))
+        self.assertIs(may_chu.con_co_mat_gan_nhat, False)
+        self.assertIsNone(ban_hoc.doc(self.tep)["buoi"])
+        self.assertEqual(self.su_kien("ban_hoc_ket_thuc"), [("ban_hoc_ket_thuc", "")])
 
     def test_nhip_mat_nha_tat(self):
         self.dat_hang()
