@@ -2,16 +2,18 @@
 hoặc tay cầm điện thoại (/tay-cam) sang trang. Đếm giờ chơi TV, khoá khi hết giờ / giờ ngủ,
 chuyển tiếp hình webcam từ Mắt Nhà, và các API bố mẹ (cần PIN)."""
 import array, collections, copy, datetime, glob, http.client, http.server, json, math, os, queue, re, socket, sqlite3, subprocess, tempfile, threading, time
-import urllib.request
+import urllib.parse, urllib.request
 from urllib.parse import urlparse, parse_qs
 
 import serial  # pyserial, có sẵn trên Raspberry Pi OS
 
+import ban_hoc
 import bao_cao
 import cau_noi
 import gio_choi
 import lich
 import loa
+import luat
 import so_nhat_ky
 import thiet_lap
 import video
@@ -37,6 +39,11 @@ _mo_mat_nha = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # kh
 
 TRO_HOP_LE = {"do_vui", "be"}  # trò gửi nhịp giờ chơi lên /choi
 THEM_PHUT = 15                  # nút "cho thêm" của bố mẹ
+# Bàn học: hàng bài tập, đồng hồ ngồi học (luồng dem_ban_hoc) và trang web tieng-viet-lop-2 đã build
+BAN_HOC_TEP = ban_hoc.TEP
+BAN_HOC_DIST = os.path.join(THU_MUC, "..", "tieng-viet-lop-2", "dist")
+khoa_ban_hoc = threading.Lock()
+con_co_mat_gan_nhat = None  # True/False/None (chưa rõ), do luồng dem_ban_hoc cập nhật
 TRANG_CON = {"/con": "/bo_me.html", "/bao-cao-trang": "/bao_cao.html", "/chia-vung": "/chia_vung.html"}
 
 # Báo khi em bé khóc: đo độ to micro webcam mỗi nửa giây (chỉ đo, không ghi âm lại).
@@ -229,6 +236,58 @@ def nhac_theo_lich():
         except Exception as loi:
             ghi_nhat_ky(f"Lỗi luồng nhắc theo lịch: {loi!r}")
         time.sleep(15)
+
+
+# --- Bàn học ---
+def tom_tat_ban_hoc(bay_gio):
+    """Đọc tệp, dọn bài cũ (ghi lại chỉ khi có đổi), trả tóm tắt."""
+    cai = doc_cai()
+    with khoa_ban_hoc:
+        du = ban_hoc.doc(BAN_HOC_TEP)
+        truoc = json.dumps(du, sort_keys=True)
+        ban_hoc.don_cu(du, bay_gio)
+        if json.dumps(du, sort_keys=True) != truoc:
+            ban_hoc.ghi(du, BAN_HOC_TEP)
+        return ban_hoc.tom_tat(du, bay_gio, cai["gio_day"], con_co_mat_gan_nhat,
+                               luat.trong_gio_gia_su(bay_gio))
+
+
+def nhip_ban_hoc(bay_gio, mau_con):
+    """Một nhịp 10 giây: lấy mẫu từ Mắt Nhà, cộng giờ ngồi học, ghi tệp khi có đổi."""
+    global con_co_mat_gan_nhat
+    try:
+        with _mo_mat_nha.open(MAT_NHA + "/hien-tai", timeout=3) as tl:
+            tra = json.loads(tl.read().decode("utf-8"))
+        con = tra.get("con") if isinstance(tra, dict) else None
+        if isinstance(con, int) and not isinstance(con, bool):
+            try:
+                t = datetime.datetime.strptime(tra.get("t"), ban_hoc.DINH_DANG)
+            except (TypeError, ValueError):
+                t = bay_gio
+            mau_con.append((t, con))
+    except (OSError, http.client.HTTPException, ValueError):
+        pass  # Mắt Nhà không trả lời: không thêm mẫu
+    co_mat = luat.co_nguoi(list(mau_con), bay_gio) if mau_con else None
+    con_co_mat_gan_nhat = co_mat
+    gia_su = luat.trong_gio_gia_su(bay_gio)
+    with khoa_ban_hoc:
+        du = ban_hoc.doc(BAN_HOC_TEP)
+        truoc = json.dumps(du, sort_keys=True)
+        su_kien = ban_hoc.buoc(du, bay_gio, co_mat, gia_su)
+        if json.dumps(du, sort_keys=True) != truoc:
+            ban_hoc.ghi(du, BAN_HOC_TEP)
+    for loai in su_kien:
+        ghi_su_kien("ban_hoc_" + loai, "", bay_gio)
+
+
+def dem_ban_hoc():
+    mau_con = collections.deque(maxlen=12)
+    while True:
+        try:
+            nhip_ban_hoc(datetime.datetime.now(), mau_con)
+        except Exception as loi:
+            ghi_nhat_ky(f"Lỗi luồng bàn học: {loi!r}")
+        time.sleep(ban_hoc.NHIP)
 
 
 def mo_piper():
@@ -499,8 +558,100 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
             except (OSError, http.client.HTTPException):  # trang đã đóng, hoặc Mắt Nhà dừng
                 pass
 
+    def phuc_vu_ban_hoc(self, duong):
+        goc = os.path.realpath(BAN_HOC_DIST)
+        tep = os.path.realpath(os.path.join(goc, urllib.parse.unquote(duong[len("/ban-hoc/"):])))
+        if os.path.commonpath([goc, tep]) != goc or not os.path.isfile(tep):
+            tep = os.path.join(goc, "index.html")
+        try:
+            with open(tep, "rb") as f:
+                du_lieu = f.read()
+        except OSError:
+            return self.tra_loi_chu(404, "Chưa build tieng-viet-lop-2")
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(tep))
+        self.send_header("Content-Length", str(len(du_lieu)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(du_lieu)
+
+    def xu_ly_ban_hoc(self, phuong_thuc, url):
+        duong = url.path
+        bay_gio = datetime.datetime.now()
+        if phuong_thuc == "GET" and duong == "/api/ban-hoc":
+            return self.tra_json(tom_tat_ban_hoc(bay_gio))
+        if phuong_thuc == "POST" and duong == "/api/ban-hoc/bat-dau":
+            with khoa_ban_hoc:
+                du = ban_hoc.doc(BAN_HOC_TEP)
+                mo = ban_hoc.bat_dau(du, bay_gio)
+                if mo:
+                    ban_hoc.ghi(du, BAN_HOC_TEP)
+            if mo:
+                ghi_su_kien("ban_hoc_bat_dau", "", bay_gio)
+            return self.tra_json(tom_tat_ban_hoc(bay_gio))
+        if phuong_thuc == "POST" and duong == "/api/ban-hoc/xong":
+            ma = parse_qs(url.query).get("id", [""])[0]
+            with khoa_ban_hoc:
+                du = ban_hoc.doc(BAN_HOC_TEP)
+                bai = ban_hoc.danh_dau_xong(du, ma, bay_gio)
+                if bai is not None:
+                    ban_hoc.ghi(du, BAN_HOC_TEP)
+            if bai is None:
+                return self.tra_loi_chu(409, "Đây không phải bài đang làm")
+            ghi_su_kien("ban_hoc_xong", f"{bai['ten']}|{bai['phut']}|{round(bai.get('giay_ngoi', 0) / 60)}", bay_gio)
+            return self.tra_json(tom_tat_ban_hoc(bay_gio))
+        if phuong_thuc == "PUT" and duong == "/api/ban-hoc/hang":
+            if not self.dung_pin():
+                return
+            try:
+                moi = self.doc_json()
+                if not isinstance(moi, dict):
+                    raise ValueError("cần đối tượng JSON")
+                with khoa_ban_hoc:
+                    du = ban_hoc.doc(BAN_HOC_TEP)
+                    ban_hoc.luu_hang(du, moi.get("hang"))
+                    ban_hoc.ghi(du, BAN_HOC_TEP)
+            except ValueError as loi:  # gồm cả JSON hỏng
+                return self.tra_loi_chu(400, str(loi))
+            return self.tra_json(tom_tat_ban_hoc(bay_gio))
+        if phuong_thuc == "PUT" and duong.startswith("/api/ban-hoc/xuong/"):
+            ma = urllib.parse.unquote(duong[len("/api/ban-hoc/xuong/"):])
+            try:
+                moi = self.doc_json()
+                if not isinstance(moi, dict):
+                    raise ValueError("cần đối tượng JSON")
+                with khoa_ban_hoc:
+                    du = ban_hoc.doc(BAN_HOC_TEP)
+                    ban_hoc.luu_xuong(du, ma, moi.get("sentences"), moi.get("completed"))
+                    ban_hoc.ghi(du, BAN_HOC_TEP)
+            except ValueError as loi:
+                return self.tra_loi_chu(400, str(loi))
+            return self.tra_json({"ok": True})
+        if phuong_thuc == "POST" and duong == "/api/ban-hoc/xuong-cu":
+            try:
+                moi = self.doc_json()
+                if not isinstance(moi, dict):
+                    raise ValueError("cần đối tượng JSON")
+            except ValueError as loi:
+                return self.tra_loi_chu(400, str(loi))
+            with khoa_ban_hoc:
+                du = ban_hoc.doc(BAN_HOC_TEP)
+                if du["xuong_cu"] is None:
+                    du["xuong_cu"] = moi
+                    ban_hoc.ghi(du, BAN_HOC_TEP)
+            return self.tra_json({"ok": True})
+        return self.tra_loi_chu(404)
+
+    def do_PUT(self):
+        url = urlparse(self.path)
+        if url.path == "/api/ban-hoc/hang" or url.path.startswith("/api/ban-hoc/xuong/"):
+            return self.xu_ly_ban_hoc("PUT", url)
+        self.tra_loi_chu(404)
+
     def do_POST(self):
         url = urlparse(self.path)
+        if url.path.startswith("/api/ban-hoc/"):
+            return self.xu_ly_ban_hoc("POST", url)
         if url.path.startswith("/video/"):
             return self.xu_ly_video(url)
         if url.path == "/choi":
@@ -552,6 +703,17 @@ class XuLy(http.server.SimpleHTTPRequestHandler):
         self.tra_loi_chu(200)
 
     def do_GET(self):
+        duong_ban_hoc = urlparse(self.path).path
+        if duong_ban_hoc == "/api/ban-hoc":
+            return self.xu_ly_ban_hoc("GET", urlparse(self.path))
+        if duong_ban_hoc == "/ban-hoc":
+            self.send_response(301)
+            self.send_header("Location", "/ban-hoc/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if duong_ban_hoc.startswith("/ban-hoc/"):
+            return self.phuc_vu_ban_hoc(duong_ban_hoc)
         if self.path == "/tay-cam":
             self.path = "/tay_cam.html"
         if self.path == "/be":
@@ -635,6 +797,7 @@ if __name__ == "__main__":
     threading.Thread(target=nghe_hop_nut, daemon=True).start()
     threading.Thread(target=nhac_theo_lich, daemon=True).start()
     threading.Thread(target=canh_khoa, daemon=True).start()
+    threading.Thread(target=dem_ban_hoc, daemon=True).start()
 
     def mo_san_piper():
         with khoa_noi:
