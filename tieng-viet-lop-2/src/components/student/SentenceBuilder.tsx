@@ -19,7 +19,9 @@ interface SentenceBuilderProps {
   initialSentences: string[];
   onSaveDraft: (sentences: string[]) => void;
   onComplete: (sentences: string[]) => void;
-  onBackToTopics: () => void;
+  onBackToTopics?: () => void;
+  /** Ẩn nút quay về danh sách chủ đề (màn hình con ở bàn học). */
+  hideBackToTopics?: boolean;
 }
 
 export function SentenceBuilder({
@@ -28,6 +30,7 @@ export function SentenceBuilder({
   onSaveDraft,
   onComplete,
   onBackToTopics,
+  hideBackToTopics = false,
 }: SentenceBuilderProps) {
   const [sentences, setSentences] = useState<string[]>(() =>
     topic.steps.map((_, idx) => initialSentences[idx] ?? '')
@@ -102,16 +105,18 @@ export function SentenceBuilder({
     <section className="space-y-4">
       {/* Thanh đầu: Quay lại + Tên chủ đề + Stepper 4 bước */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
-        <button
-          type="button"
-          onClick={onBackToTopics}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-sm font-bold text-slate-700 transition hover:bg-stone-100"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Danh sách chủ đề</span>
-        </button>
+        {!hideBackToTopics && (
+          <button
+            type="button"
+            onClick={onBackToTopics}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-sm font-bold text-slate-700 transition hover:bg-stone-100"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Danh sách chủ đề</span>
+          </button>
+        )}
 
-        <div className="text-right">
+        <div className={hideBackToTopics ? 'text-left' : 'text-right'}>
           <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
             Chủ đề đang viết
           </p>
