@@ -200,6 +200,31 @@ cd ~/hoc/do_vui && ../vieneu-venv/bin/python tao_man_cho.py
 
 Mọi mốc giờ nằm trong [do_vui/lich.py](do_vui/lich.py). Chạy test: `python -m unittest discover -s do_vui/tests`.
 
+### Bàn học trên điện thoại ở bàn
+
+Ứng dụng `tieng-viet-lop-2` (trang `/ban-hoc/`) chạy trên một điện thoại đặt ở bàn học của con (Galaxy A07), kèm dòng trạng thái cho bố và gợi ý cho bố mẹ.
+Dữ liệu buổi học lưu ở `~/hoc/ban_hoc.json`, cùng chỗ với `ket_qua.jsonl`.
+
+Build và đưa lên Pi (từ máy dev, đổi đích ssh bằng biến `PI` nếu cần):
+
+```bash
+./tieng-viet-lop-2/dua-len-pi.sh
+PI=user@192.168.1.50 ./tieng-viet-lop-2/dua-len-pi.sh
+```
+
+Cài trên A07:
+
+1. Mở `http://<ip-của-pi>:8080/ban-hoc/#/con` trong Chrome, chọn menu ⋮ → **Thêm vào màn hình chính**. Lần sau mở từ biểu tượng, app chạy toàn màn hình.
+2. Bật Tùy chọn nhà phát triển (Cài đặt → Giới thiệu điện thoại → bấm 7 lần vào Số bản dựng), rồi bật **Luôn bật màn hình khi sạc** (Stay awake) để màn hình không tắt.
+3. Cài đặt → Pin → **Bảo vệ pin**, giới hạn sạc 80% vì máy cắm sạc liên tục.
+
+Các trang khác:
+
+- Bàn của bố mở `http://<ip-của-pi>:8080/ban-hoc/#/bo`: một dòng cho biết con đang làm bài nào, ngồi bao lâu. Ngồi quá 1,5 lần giờ dự kiến thì chữ đậm và có nút **Mở câu gợi ý**.
+- Bố mẹ mở `http://<ip-của-pi>:8080/ban-hoc/#/bo-me` (bài của con và câu gợi ý). Mã PIN giống trang `/con`.
+
+Cũng dùng được từ xa qua Tailscale như các trang khác: thay `<ip-của-pi>:8080` bằng `pi-hoc-vui:8080`.
+
 ## Cấu trúc
 
 ```

@@ -57,6 +57,8 @@ function trangThai(ten: string) {
       return { ...t, buoi, dang_lam: hang[0], thu_tu: 2, sao: 1, con_co_mat: false, dang_dem: false };
     case 'qua_gio':
       return { ...t, buoi, dang_lam: { ...hang[0], giay_ngoi: 600 + 75 }, thu_tu: 2, sao: 1, con_co_mat: true, dang_dem: true };
+    case 'qua_gio_nhieu': // > 1,5 lần dự kiến: dòng #/bo đậm + nút gợi ý
+      return { ...t, buoi, dang_lam: { ...hang[0], giay_ngoi: 960 }, thu_tu: 2, sao: 1, con_co_mat: true, dang_dem: true };
     case 'viet_doan':
       return {
         ...t,
