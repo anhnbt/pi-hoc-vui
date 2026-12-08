@@ -160,6 +160,7 @@ def _bao_cao_ngay(cn, ngay, ket_qua_jsonl):
     tong = {k: int(round(v)) for k, v in tong.items()}
     dung, so_cau = _doc_ket_qua(ket_qua_jsonl, ngay.isoformat())
     tong["do_vui_dung"], tong["do_vui_tong"] = dung, so_cau
+    tong["ban_hoc_bai"] = len(so_nhat_ky.doc_su_kien(cn, tu, den, "ban_hoc_xong"))
     return {
         "ngay": ngay.isoformat(),
         "doan": [{"loai": l, "tu": _hm(a), "den": _hm(b), "ghi_chu": g} for a, l, b, g, _ in doan],

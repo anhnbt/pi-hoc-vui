@@ -92,6 +92,7 @@ var TEN_LOAI = { hoc: "Học", hoc_co: "Học với cô", choi: "Chơi", ngu: "N
 // Tên sự kiện: theo loại, hoặc theo "loại chi_tiết" (câu nhắc, kiểu khoá). Mã lạ thì hiện nguyên.
 var TEN_SU_KIEN = { sap_het: "Báo sắp hết giờ chơi", them: "Cho thêm giờ", mo_khoa: "Mở khoá hôm nay",
   ngu: "Con đi ngủ", day: "Con dậy",
+  ban_hoc_bat_dau: "Con bắt đầu học", ban_hoc_ket_thuc: "Kết thúc buổi học",
   "nhac DUNG_DAY": "Nhắc bố đứng dậy", "nhac UONG_NUOC": "Nhắc uống nước", "nhac NHAC_NGU": "Nhắc con đi ngủ",
   "nhac SAP_HET": "Báo sắp hết giờ chơi", "nhac HET_GIO": "Báo hết giờ chơi",
   "khoa het_gio": "Khoá: hết giờ chơi", "khoa di_ngu": "Khoá: giờ ngủ" };
@@ -143,6 +144,13 @@ function thoat(s) {
 }
 
 function ten_su_kien(s) {
+  if (s.loai === "ban_hoc_xong") {
+    var p = String(s.chi_tiet).split("|");
+    if (p.length >= 3) {
+      var that = p.pop(), du_kien = p.pop();
+      return "Xong: " + p.join("|") + " (" + that + "/" + du_kien + " phút)";
+    }
+  }
   return TEN_SU_KIEN[s.loai + " " + s.chi_tiet] || TEN_SU_KIEN[s.loai] ||
     s.loai + (s.chi_tiet ? " · " + s.chi_tiet : "");
 }
@@ -164,7 +172,9 @@ function tai() {
     $("tieu-de").textContent = THU[dt.getDay()] + " " + dt.getDate() + "/" + (dt.getMonth() + 1);
     ve_dong_thoi_gian(d.doan);
     $("tong-ngay").innerHTML = ve_tong(d.tong);
-    $("do-vui").textContent = d.tong.do_vui_tong ? "Đố vui: " + d.tong.do_vui_dung + "/" + d.tong.do_vui_tong + " câu đúng" : "";
+    $("do-vui").textContent = (d.tong.do_vui_tong ? "Đố vui: " + d.tong.do_vui_dung + "/" + d.tong.do_vui_tong + " câu đúng" : "") +
+      (d.tong.do_vui_tong && d.tong.ban_hoc_bai ? " · " : "") +
+      (d.tong.ban_hoc_bai ? "Bàn học: " + d.tong.ban_hoc_bai + " bài" : "");
     $("tong-tuan").innerHTML = ve_tong(tu.tong, tu.ngu_tb_phut);
     ve_su_kien(d.su_kien);
     $("noi-dung").style.display = "flex";
