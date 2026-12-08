@@ -1,5 +1,5 @@
 import os, sys, tempfile, unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import ban_hoc
@@ -126,10 +126,76 @@ class TestBanHoc(unittest.TestCase):
 
     def test_don_cu_7_ngay(self):
         d = self.moi(bai(ten="cu"), bai(ten="moi"), bai(ten="chua"))
+        cu_id, moi_id = d["hang"][0]["id"], d["hang"][1]["id"]
+        d["xuong"][cu_id] = {"sentences": [], "completed": True}
+        d["xuong"][moi_id] = {"sentences": [], "completed": True}
         d["hang"][0]["xong_luc"] = "2026-12-01T10:00:00"
         d["hang"][1]["xong_luc"] = "2026-12-03T10:00:00"
         ban_hoc.don_cu(d, T)
         self.assertEqual([b["ten"] for b in d["hang"]], ["moi", "chua"])
+        self.assertNotIn(cu_id, d["xuong"])
+        self.assertIn(moi_id, d["xuong"])
+
+    def test_luu_hang_het_bai_chua_xong_thi_het_buoi(self):
+        d = self.moi(bai())
+        ban_hoc.bat_dau(d, T)
+        ban_hoc.luu_hang(d, [])
+        self.assertIsNone(d["buoi"])
+
+    def test_doc_bo_bai_khong_id(self):
+        ban_hoc.ghi({"hang": [{"ten": "x"}, {"id": 5}, "rac", {"id": "ab12cd", "ten": "ok"}]}, self.tep)
+        d = ban_hoc.doc(self.tep)
+        self.assertEqual([b["id"] for b in d["hang"]], ["ab12cd"])
+        ban_hoc.luu_hang(d, [bai()])
+
+    def dang_hoc(self):
+        d = self.moi(bai())
+        ban_hoc.bat_dau(d, T)
+        return d
+
+    def test_buoc_khong_buoi_khong_cong(self):
+        d = self.moi(bai())
+        self.assertEqual(ban_hoc.buoc(d, T, True, False), [])
+        self.assertEqual(d["hang"][0]["giay_ngoi"], 0)
+
+    def test_buoc_cong_10_giay(self):
+        d = self.dang_hoc()
+        ban_hoc.buoc(d, T, True, False)
+        self.assertEqual(d["hang"][0]["giay_ngoi"], 10)
+        ban_hoc.buoc(d, T, True, False)
+        self.assertEqual(d["hang"][0]["giay_ngoi"], 20)
+
+    def test_buoc_gio_gia_su_khong_cong(self):
+        d = self.dang_hoc()
+        ban_hoc.buoc(d, T, True, True)
+        self.assertEqual(d["hang"][0]["giay_ngoi"], 0)
+
+    def test_buoc_vang_dat_vang_tu_roi_xoa(self):
+        d = self.dang_hoc()
+        ban_hoc.buoc(d, T, False, False)
+        self.assertEqual(d["buoi"]["vang_tu"], "2026-12-09T16:00:00")
+        self.assertEqual(d["hang"][0]["giay_ngoi"], 0)
+        ban_hoc.buoc(d, T + timedelta(seconds=10), False, False)
+        self.assertEqual(d["buoi"]["vang_tu"], "2026-12-09T16:00:00")
+        ban_hoc.buoc(d, T + timedelta(seconds=20), True, False)
+        self.assertIsNone(d["buoi"]["vang_tu"])
+
+    def test_buoc_vang_qua_30_phut_ket_thuc(self):
+        d = self.dang_hoc()
+        ban_hoc.buoc(d, T, False, False)
+        moc = T + timedelta(minutes=30)
+        self.assertEqual(ban_hoc.buoc(d, moc, False, False), [])
+        self.assertIsNotNone(d["buoi"])
+        self.assertEqual(ban_hoc.buoc(d, moc + timedelta(seconds=10), False, False), ["ket_thuc"])
+        self.assertIsNone(d["buoi"])
+
+    def test_buoc_mat_nha_none_khong_tinh_vang(self):
+        d = self.dang_hoc()
+        for i in range(0, 7200, 10):
+            self.assertEqual(ban_hoc.buoc(d, T + timedelta(seconds=i), None, False), [])
+        self.assertIsNotNone(d["buoi"])
+        self.assertIsNone(d["buoi"]["vang_tu"])
+        self.assertEqual(d["hang"][0]["giay_ngoi"], 0)
 
     def test_luu_xuong(self):
         d = ban_hoc.doc(self.tep)

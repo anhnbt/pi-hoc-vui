@@ -26,7 +26,8 @@ def doc(duong=TEP):
     if not isinstance(du_lieu, dict):
         return kq
     if isinstance(du_lieu.get("hang"), list):
-        kq["hang"] = [b for b in du_lieu["hang"] if isinstance(b, dict)]
+        kq["hang"] = [b for b in du_lieu["hang"]
+                      if isinstance(b, dict) and isinstance(b.get("id"), str)]
     if isinstance(du_lieu.get("buoi"), dict):
         kq["buoi"] = du_lieu["buoi"]
     if isinstance(du_lieu.get("xuong"), dict):
@@ -102,6 +103,8 @@ def luu_hang(du_lieu, moi):
         hang.append({"id": ma, "loai": b["loai"], "ten": ten, "phut": phut,
                      "chu_de": chu_de, "giay_ngoi": giay_ngoi, "xong_luc": None})
     du_lieu["hang"] = xong + hang
+    if bai_dang_lam(du_lieu) is None:
+        du_lieu["buoi"] = None
 
 
 def bai_dang_lam(du_lieu):
@@ -126,6 +129,29 @@ def danh_dau_xong(du_lieu, ma, bay_gio):
     if bai_dang_lam(du_lieu) is None:
         du_lieu["buoi"] = None
     return b
+
+
+def buoc(du_lieu, bay_gio, con_co_mat, gia_su, giay=NHIP):
+    """Một nhịp đồng hồ. Trả về danh sách sự kiện cần ghi nhật ký."""
+    buoi = du_lieu["buoi"]
+    if buoi is None:
+        return []
+    b = bai_dang_lam(du_lieu)
+    if b is None:
+        du_lieu["buoi"] = None
+        return ["ket_thuc"]
+    if con_co_mat is False:
+        if buoi.get("vang_tu") is None:
+            buoi["vang_tu"] = _gio(bay_gio)
+        tu = _doc_gio(buoi["vang_tu"])
+        if tu is not None and bay_gio - tu > VANG_TOI_DA:
+            du_lieu["buoi"] = None
+            return ["ket_thuc"]
+    elif con_co_mat is True:
+        buoi["vang_tu"] = None
+        if not gia_su:
+            b["giay_ngoi"] = b.get("giay_ngoi", 0) + giay
+    return []
 
 
 def don_cu(du_lieu, bay_gio):
