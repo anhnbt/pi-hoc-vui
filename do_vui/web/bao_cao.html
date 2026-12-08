@@ -135,6 +135,7 @@ function ve_tong(t, ngu_tb) {
     o_tong(ngu_tb === undefined ? "Ngủ" : "Ngủ trung bình", (ngu_tb === undefined ? gio_phut(t.ngu) : (ngu_tb === null ? "chưa có" : gio_phut(ngu_tb)))) +
     o_tong("Bố ngồi bàn", gio_phut(t.bo_ngoi));
   if (t.khong_biet) h += o_tong("Không biết", gio_phut(t.khong_biet));
+  if (t.ban_hoc_bai) h += o_tong("Bàn học", t.ban_hoc_bai + " bài");
   return h;
 }
 
@@ -172,9 +173,7 @@ function tai() {
     $("tieu-de").textContent = THU[dt.getDay()] + " " + dt.getDate() + "/" + (dt.getMonth() + 1);
     ve_dong_thoi_gian(d.doan);
     $("tong-ngay").innerHTML = ve_tong(d.tong);
-    $("do-vui").textContent = (d.tong.do_vui_tong ? "Đố vui: " + d.tong.do_vui_dung + "/" + d.tong.do_vui_tong + " câu đúng" : "") +
-      (d.tong.do_vui_tong && d.tong.ban_hoc_bai ? " · " : "") +
-      (d.tong.ban_hoc_bai ? "Bàn học: " + d.tong.ban_hoc_bai + " bài" : "");
+    $("do-vui").textContent = d.tong.do_vui_tong ? "Đố vui: " + d.tong.do_vui_dung + "/" + d.tong.do_vui_tong + " câu đúng" : "";
     $("tong-tuan").innerHTML = ve_tong(tu.tong, tu.ngu_tb_phut);
     ve_su_kien(d.su_kien);
     $("noi-dung").style.display = "flex";
