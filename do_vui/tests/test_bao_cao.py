@@ -30,6 +30,13 @@ class TestBaoCao(unittest.TestCase):
     def doan(self, bc, loai):
         return [d for d in bc["doan"] if d["loai"] == loai]
 
+    def test_dem_bai_ban_hoc(self):
+        so_nhat_ky.ghi_su_kien(self.cn, phut(18, 0), "ban_hoc_bat_dau", "")
+        so_nhat_ky.ghi_su_kien(self.cn, phut(18, 20), "ban_hoc_xong", "Toán|20|18")
+        so_nhat_ky.ghi_su_kien(self.cn, phut(18, 50), "ban_hoc_xong", "Văn|30|28")
+        self.assertEqual(bao_cao.ngay(self.cn, NGAY, self.kq)["tong"]["ban_hoc_bai"], 2)
+        self.assertEqual(bao_cao.tuan(self.cn, NGAY, self.kq)["tong"]["ban_hoc_bai"], 2)
+
     def test_hoc_va_hoc_co(self):
         self.assertEqual(NGAY.weekday(), 3)
         self.dem(phut(18, 0), phut(20, 30), con=1, buoc=30)

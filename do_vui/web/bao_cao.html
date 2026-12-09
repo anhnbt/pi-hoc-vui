@@ -92,6 +92,7 @@ var TEN_LOAI = { hoc: "Học", hoc_co: "Học với cô", choi: "Chơi", ngu: "N
 // Tên sự kiện: theo loại, hoặc theo "loại chi_tiết" (câu nhắc, kiểu khoá). Mã lạ thì hiện nguyên.
 var TEN_SU_KIEN = { sap_het: "Báo sắp hết giờ chơi", them: "Cho thêm giờ", mo_khoa: "Mở khoá hôm nay",
   ngu: "Con đi ngủ", day: "Con dậy",
+  ban_hoc_bat_dau: "Con bắt đầu học", ban_hoc_ket_thuc: "Kết thúc buổi học",
   "nhac DUNG_DAY": "Nhắc bố đứng dậy", "nhac UONG_NUOC": "Nhắc uống nước", "nhac NHAC_NGU": "Nhắc con đi ngủ",
   "nhac SAP_HET": "Báo sắp hết giờ chơi", "nhac HET_GIO": "Báo hết giờ chơi",
   "khoa het_gio": "Khoá: hết giờ chơi", "khoa di_ngu": "Khoá: giờ ngủ" };
@@ -134,6 +135,7 @@ function ve_tong(t, ngu_tb) {
     o_tong(ngu_tb === undefined ? "Ngủ" : "Ngủ trung bình", (ngu_tb === undefined ? gio_phut(t.ngu) : (ngu_tb === null ? "chưa có" : gio_phut(ngu_tb)))) +
     o_tong("Bố ngồi bàn", gio_phut(t.bo_ngoi));
   if (t.khong_biet) h += o_tong("Không biết", gio_phut(t.khong_biet));
+  if (t.ban_hoc_bai) h += o_tong("Bàn học", t.ban_hoc_bai + " bài");
   return h;
 }
 
@@ -143,6 +145,13 @@ function thoat(s) {
 }
 
 function ten_su_kien(s) {
+  if (s.loai === "ban_hoc_xong") {
+    var p = String(s.chi_tiet).split("|");
+    if (p.length >= 3) {
+      var that = p.pop(), du_kien = p.pop();
+      return "Xong: " + p.join("|") + " (" + that + "/" + du_kien + " phút)";
+    }
+  }
   return TEN_SU_KIEN[s.loai + " " + s.chi_tiet] || TEN_SU_KIEN[s.loai] ||
     s.loai + (s.chi_tiet ? " · " + s.chi_tiet : "");
 }
